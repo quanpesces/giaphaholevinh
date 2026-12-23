@@ -2674,6 +2674,11 @@
         renderBranchTree(screen, highlightName);
       } else if (screen === 'tree') {
         renderTombImage();
+        // Khi quay lại cây gia phả, màn hình vừa được hiện nên phải vẽ lại
+        // đường nối sau khi trình duyệt tính lại kích thước thật của các chi.
+        renderBranchSelectors();
+        requestAnimationFrame(() => requestAnimationFrame(() => renderBranchSelectors()));
+        setTimeout(() => renderBranchSelectors(), 180);
       } else if (screen === 'banquet') {
         renderBanquetTable();
       } else if (screen === 'affairs') {
