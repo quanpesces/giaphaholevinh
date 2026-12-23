@@ -902,10 +902,7 @@
                 <input id="deathReminderEnabledSetting" type="checkbox" class="w-5 h-5 accent-[#7b1e25]" onchange="saveDeathReminderSettings()">
                 Bật thông báo nhắc ngày giỗ
               </label>
-              <label class="block text-[12px] font-semibold text-[#6d5947]">Giờ nhắc mỗi ngày
-                <input id="deathReminderTimeSetting" type="time" value="08:00" step="60" class="mt-1 w-full min-h-12 p-3 border-2 border-gold/70 rounded-lg bg-[#faf6ee] text-[16px] text-[#1c140e] cursor-pointer" aria-label="Chọn giờ nhắc ngày giỗ">
-                <button type="button" onclick="saveDeathReminderSettings()" class="w-full mt-2 py-2.5 px-3 rounded-lg bg-[#6b0b0e] text-white font-bold text-sm">Lưu giờ nhắc</button>
-              </label>
+              <p class="text-[12px] font-semibold text-[#6d5947]">Giờ nhắc cố định: <span class="text-[#6b0b0e] font-bold">08:00 sáng, trước ngày giỗ 1 ngày</span></p>
               <p id="deathReminderSettingStatus" class="text-[11px] leading-relaxed text-[#6d5947]">Thông báo website chỉ kiểm tra khi trang/app đang chạy. Khi đã đóng website hoặc thiết bị mất mạng, website không thể bảo đảm tự báo đúng giờ; APK Android cần lịch thông báo cục bộ riêng.</p>
             </div>
             <button onclick="openEditAnnouncementsModal()"
@@ -2804,30 +2801,21 @@
       try {
         const raw = localStorage.getItem('hoLeVinhDeathReminderSettings');
         const value = raw ? JSON.parse(raw) : {};
-        return {
-          enabled: value.enabled !== false,
-          time: /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value.time || '') ? value.time : '08:00'
-        };
+        return { enabled: value.enabled !== false, time: '08:00' };
       } catch (e) { return { enabled: true, time: '08:00' }; }
     }
 
     function renderDeathReminderSettings() {
       const settings = getDeathReminderSettings();
       const enabled = document.getElementById('deathReminderEnabledSetting');
-      const time = document.getElementById('deathReminderTimeSetting');
       const status = document.getElementById('deathReminderSettingStatus');
       if (enabled) enabled.checked = settings.enabled;
-      if (time) time.value = settings.time;
-      if (status) status.textContent = 'Thông báo ngày giỗ: ' + (settings.enabled ? 'Đang bật' : 'Đang tắt') + ' · Giờ nhắc: ' + settings.time + '. Website chỉ kiểm tra khi trang/app đang chạy; APK cần lịch cục bộ riêng để báo khi đã đóng ứng dụng.';
+      if (status) status.textContent = 'Thông báo ngày giỗ: ' + (settings.enabled ? 'Đang bật' : 'Đang tắt') + ' · Giờ nhắc cố định: 08:00 sáng, trước ngày giỗ 1 ngày. Website chỉ kiểm tra khi trang/app đang chạy; APK cần lịch cục bộ riêng để báo khi đã đóng ứng dụng.';
     }
 
     function saveDeathReminderSettings() {
       const enabled = document.getElementById('deathReminderEnabledSetting');
-      const time = document.getElementById('deathReminderTimeSetting');
-      const settings = {
-        enabled: enabled ? enabled.checked : true,
-        time: time && time.value ? time.value : '08:00'
-      };
+      const settings = { enabled: enabled ? enabled.checked : true, time: '08:00' };
       try { localStorage.setItem('hoLeVinhDeathReminderSettings', JSON.stringify(settings)); } catch (e) {}
       renderDeathReminderSettings();
       if (settings.enabled) requestDeathReminderPermission(false);
