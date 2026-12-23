@@ -903,7 +903,8 @@
                 Bật thông báo nhắc ngày giỗ
               </label>
               <label class="block text-[12px] font-semibold text-[#6d5947]">Giờ nhắc mỗi ngày
-                <input id="deathReminderTimeSetting" type="time" value="08:00" class="mt-1 w-full p-2.5 border border-gold/70 rounded-lg bg-[#faf6ee] text-[14px]" onchange="saveDeathReminderSettings()">
+                <input id="deathReminderTimeSetting" type="time" value="08:00" step="60" class="mt-1 w-full min-h-12 p-3 border-2 border-gold/70 rounded-lg bg-[#faf6ee] text-[16px] text-[#1c140e] cursor-pointer" aria-label="Chọn giờ nhắc ngày giỗ">
+                <button type="button" onclick="saveDeathReminderSettings()" class="w-full mt-2 py-2.5 px-3 rounded-lg bg-[#6b0b0e] text-white font-bold text-sm">Lưu giờ nhắc</button>
               </label>
               <p id="deathReminderSettingStatus" class="text-[11px] leading-relaxed text-[#6d5947]">Thông báo website chỉ kiểm tra khi trang/app đang chạy. Khi đã đóng website hoặc thiết bị mất mạng, website không thể bảo đảm tự báo đúng giờ; APK Android cần lịch thông báo cục bộ riêng.</p>
             </div>
