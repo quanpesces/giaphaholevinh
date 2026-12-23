@@ -833,7 +833,7 @@
         <!-- ==================== 8. MÀN HÌNH: CỖ HỌ ==================== -->
         <section id="screen-banquet" class="screen px-4 pb-6">
           <div class="bg-cream-card border border-gold/70 rounded-2xl p-4 shadow-sm">
-            <h2 class="font-serif text-[22px] font-bold text-crimson text-center mb-4">Cỗ họ năm 2026</h2>
+            <h2 id="banquetYearTitle" class="font-serif text-[22px] font-bold text-crimson text-center mb-4">Cỗ họ năm</h2>
             <div class="overflow-x-auto rounded-xl border border-cream-border">
               <table class="w-full text-[12px] border-collapse">
                 <thead>
@@ -1812,8 +1812,10 @@
             <option value="branch3">Chỉ Chi III</option>
           </select>
           <div id="newAnnDeathDateWrap">
-            <label class="block text-[11px] font-semibold text-[#6b5140] mb-1">Ngày giỗ (Âm lịch)</label>
-            <input id="newAnnDate" type="text" placeholder="Ví dụ: 25/03 ÂL" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+            <label class="block text-[11px] font-semibold text-[#6b5140] mb-1">Loại lịch ngày giỗ</label>
+            <select id="newAnnCalendar" class="w-full p-2 border border-gold/70 rounded-lg bg-white"><option value="AL">Âm lịch (AL)</option><option value="DL">Dương lịch (DL)</option></select>
+            <label class="block text-[11px] font-semibold text-[#6b5140] mb-1 mt-2">Ngày giỗ</label>
+            <input id="newAnnDate" type="text" placeholder="Ví dụ: 25/03" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
             <p class="text-[10px] text-[#806b58] mt-1">Ngày giỗ được hiển thị trên một dòng và tự sắp xếp theo ngày gần nhất.</p>
           </div>
           <div id="newAnnEndDateWrap" class="hidden">
@@ -1864,6 +1866,7 @@
         // Việc họ là thông báo toàn họ, không phụ thuộc lựa chọn chi nhận báo giỗ.
         branch: announcementType === 'affair' ? 'all' : document.getElementById('newAnnBranch').value,
         date: announcementType === 'death' ? deathDate : '',
+        calendar: announcementType === 'death' ? (document.getElementById('newAnnCalendar')?.value || 'AL') : '',
         endDate,
         title,
         content
@@ -1902,17 +1905,29 @@
           <label class="block font-semibold text-crimson">Chọn tên Bố (tự động nối dây):</label>
           <select id="addTreeFather" class="w-full p-2 border border-gold/70 rounded-lg bg-white">${fatherOptions}</select>
           <input id="addTreeName" type="text" placeholder="Họ tên người con" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
-          <input id="addTreeBirth" type="text" inputmode="numeric" placeholder="Năm sinh (vd: 2026)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <input id="addTreeBirth" type="text" inputmode="numeric" placeholder="Năm sinh (vd: 1990)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <label class="block font-semibold text-crimson">Vợ hoặc chồng:</label>
+          <div id="addTreeSpouses" class="space-y-2"></div>
+          <button type="button" onclick="addSpouseRow('addTreeSpouses')" class="w-full border border-gold rounded-lg py-2 font-bold text-crimson">＋ Thêm vợ/chồng</button>
+          <label class="block font-semibold text-crimson">Địa chỉ:</label>
+          <input id="addTreeAddress" type="text" placeholder="Địa chỉ hiện nay hoặc quê quán" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <label class="block font-semibold text-crimson">Ghi chú:</label>
+          <textarea id="addTreeNote" rows="2" placeholder="Ví dụ: Liệt sĩ, thông tin cần lưu ý..." class="w-full p-2 border border-gold/70 rounded-lg bg-white"></textarea>
           <label class="flex items-center gap-2 text-[12px] font-semibold text-[#3a2016] pt-0.5">
             <input id="addTreeDeceased" type="checkbox" onchange="document.getElementById('addTreeDeathWrap').classList.toggle('hidden', !this.checked)" class="rounded border-gold" />
             <span>Đã mất (hiển thị ngày giỗ)</span>
           </label>
           <div id="addTreeDeathWrap" class="hidden">
-            <input id="addTreeDeath" type="text" placeholder="Ngày giỗ Âm lịch (vd: 25/03 ÂL)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+            <label class="block font-semibold text-crimson mt-2">Loại lịch ngày giỗ:</label>
+            <select id="addTreeDeathCalendar" class="w-full p-2 border border-gold/70 rounded-lg bg-white"><option value="AL">Âm lịch (AL)</option><option value="DL">Dương lịch (DL)</option></select>
+            <label class="block font-semibold text-crimson mt-2">Ngày giỗ:</label>
+            <input id="addTreeDeath" type="text" placeholder="AL: 25/03 hoặc DL: 25/04" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+            <p class="text-[10px] text-[#806b58] mt-1">Nhập ngày/tháng. Ứng dụng sẽ đối chiếu ngày giỗ theo loại lịch đã chọn.</p>
           </div>
           <button onclick="addNewMember()" class="w-full gold-gradient text-[#3b1e03] font-bold py-2.5 rounded-lg shadow">Thêm đinh &amp; Nối vào cây</button>
         </div>`
       );
+      renderSpouseRows('addTreeSpouses', [{type:'Vợ',name:'',birthYear:'',address:''}]);
     }
 
     function recalculateGenerations(branch) {
@@ -1944,13 +1959,40 @@
       renderBranchTree(currentBranchKey, member.name, { preserveView: true, focusNodeId: member.id });
     }
 
+    function renderSpouseRows(containerId, spouses) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const rows = Array.isArray(spouses) && spouses.length ? spouses : [{ type: 'Vợ', name: '', birthYear: '', address: '' }];
+      container.innerHTML = rows.map((sp, i) => `<div class="spouse-row border border-gold/40 rounded-lg p-2 space-y-1.5" data-spouse-row>
+        <div class="flex gap-2 items-center"><select data-spouse-type class="flex-1 p-2 border border-gold/70 rounded-lg bg-white"><option value="Vợ" ${sp.type === 'Vợ' ? 'selected' : ''}>Vợ</option><option value="Chồng" ${sp.type === 'Chồng' ? 'selected' : ''}>Chồng</option></select><span class="text-xs text-[#6b4b2b]">${i + 1}</span>${i ? '<button type="button" onclick="this.parentElement.parentElement.remove()" class="px-3 py-1 rounded bg-red-50 text-red-700">−</button>' : ''}</div>
+        <input data-spouse-name class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Họ tên ${sp.type || 'vợ/chồng'}" value="${String(sp.name || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
+        <input data-spouse-birth class="w-full p-2 border border-gold/70 rounded-lg bg-white" inputmode="numeric" placeholder="Năm sinh" value="${String(sp.birthYear || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
+        <input data-spouse-address class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Địa chỉ vợ/chồng" value="${String(sp.address || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
+      </div>`).join('');
+    }
+    function addSpouseRow(containerId) {
+      const c = document.getElementById(containerId); if (!c) return;
+      const rows = [...c.querySelectorAll('[data-spouse-row]')].map(r => ({type:r.querySelector('[data-spouse-type]').value,name:r.querySelector('[data-spouse-name]').value,birthYear:r.querySelector('[data-spouse-birth]').value,address:r.querySelector('[data-spouse-address]').value}));
+      rows.push({type:'Vợ',name:'',birthYear:'',address:''}); renderSpouseRows(containerId, rows);
+    }
+    function readSpouseRows(containerId) {
+      const c = document.getElementById(containerId); if (!c) return [];
+      return [...c.querySelectorAll('[data-spouse-row]')].map(r => ({type:r.querySelector('[data-spouse-type]').value,name:r.querySelector('[data-spouse-name]').value.trim(),birthYear:r.querySelector('[data-spouse-birth]').value.trim(),address:r.querySelector('[data-spouse-address]').value.trim()})).filter(x => x.name || x.birthYear || x.address);
+    }
+
     function addNewMember() {
       const bKey = document.getElementById('addTreeBranch').value;
       const fatherId = document.getElementById('addTreeFather').value;
       const name = document.getElementById('addTreeName').value.trim();
       const birthYear = document.getElementById('addTreeBirth').value.trim();
+      const spouses = readSpouseRows('addTreeSpouses');
+      const spouse = spouses[0]?.name || '';
+      const spouseBirthYear = spouses[0]?.birthYear || '';
+      const address = document.getElementById('addTreeAddress')?.value.trim() || '';
+      const note = document.getElementById('addTreeNote')?.value.trim() || '';
       const isDeceased = Boolean(document.getElementById('addTreeDeceased')?.checked);
       const deathDate = isDeceased ? (document.getElementById('addTreeDeath')?.value.trim() || '') : '';
+      const deathCalendar = document.getElementById('addTreeDeathCalendar')?.value || 'AL';
       if (!name) return;
 
       const branch = appState.branches[bKey];
@@ -1962,8 +2004,14 @@
         name,
         gen,
         birthYear,
+        spouse,
+        spouseBirthYear,
+        spouses,
+        address,
+        note,
         isDeceased,
         death: isDeceased ? deathDate : '',
+        deathCalendar: isDeceased ? deathCalendar : 'AL',
         fatherId
       };
       branch.nodes.push(newNode);
@@ -1979,7 +2027,7 @@
 
     function openEditBanquetModal() {
       openModal(
-        'Chỉnh sửa Cỗ họ năm 2026',
+        `Chỉnh sửa Cỗ họ năm ${getBanquetYear()}`,
         `<div class="space-y-2.5 text-[12.5px]">
           <input id="bqName" type="text" placeholder="Họ và tên" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <input id="bqFather" type="text" placeholder="Con ông" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
@@ -2226,7 +2274,7 @@
         : '';
 
       const deathLine = info.isDeceased
-        ? `<p><strong>Ngày giỗ:</strong> ${info.death || 'Chưa cập nhật'}</p>`
+        ? `<p><strong>Ngày giỗ (${info.deathCalendar === 'DL' ? 'DL' : 'AL'}):</strong> ${info.death || 'Chưa cập nhật'}</p>`
         : '';
 
       openModal(
@@ -2235,9 +2283,11 @@
           <p><strong>Chi:</strong> ${info.branch || '—'}</p>
           <p><strong>Đời thứ:</strong> ${info.gen || '—'}</p>
           <p><strong>Thông tin:</strong> ${info.life || 'Đang cập nhật'}</p>
-          ${info.phone ? `<p><strong>Số điện thoại:</strong> <a href="tel:${String(info.phone).replace(/[^0-9+]/g, '')}" class="text-blue-700 underline font-semibold cursor-pointer" title="Nhấn để mở ứng dụng gọi điện" aria-label="Gọi số ${info.phone}">${info.phone}</a></p>` : ''}
+          ${(info.spouses && info.spouses.length ? info.spouses : (info.spouse ? [{type:'Vợ/chồng',name:info.spouse,birthYear:info.spouseBirthYear,address:info.spouseAddress || ''}] : [])).map((sp,i) => `<p><strong>${escapeAlbumText(sp.type || 'Vợ/chồng')} ${i+1}:</strong> ${escapeAlbumText(sp.name || 'Chưa cập nhật')}${sp.birthYear ? ` — sinh năm ${escapeAlbumText(sp.birthYear)}` : ''}${sp.address ? ` — địa chỉ: ${escapeAlbumText(sp.address)}` : ''}</p>`).join('')}
+          ${info.address ? `<p><strong>Địa chỉ:</strong> ${escapeAlbumText(info.address)}</p>` : ''}
+          ${info.phone ? `<p><strong>Số điện thoại:</strong> <a href="tel:${String(info.phone).replace(/[^0-9+]/g, '')}" class="text-blue-700 underline font-semibold cursor-pointer" title="Nhấn để mở ứng dụng gọi điện" aria-label="Gọi số ${info.phone}">${escapeAlbumText(info.phone)}</a></p>` : ''}
           ${deathLine}
-          ${info.note ? `<p class="pt-1 text-[#5c4632] italic">${info.note}</p>` : ''}
+          ${info.note ? `<p class="pt-1 text-[#5c4632] italic"><strong>Ghi chú:</strong> ${escapeAlbumText(info.note)}</p>` : ''}
           ${adminEditBtn}
         </div>`
       );
@@ -2345,7 +2395,14 @@
           <label class="block font-semibold text-crimson">Họ và tên:</label>
           <input id="editMemName" type="text" value="${member.name.replace(/"/g, '&quot;')}" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <label class="block font-semibold text-crimson">Năm sinh:</label>
-          <input id="editMemBirth" type="text" inputmode="numeric" value="${(member.birthYear || '').replace(/"/g, '&quot;')}" placeholder="vd: 1990" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <input id="editMemBirth" type="text" inputmode="numeric" value="${String(member.birthYear || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" placeholder="vd: 1990" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <label class="block font-semibold text-crimson">Vợ hoặc chồng:</label>
+          <div id="editMemSpouses" class="space-y-2"></div>
+          <button type="button" onclick="addSpouseRow('editMemSpouses')" class="w-full border border-gold rounded-lg py-2 font-bold text-crimson">＋ Thêm vợ/chồng</button>
+          <label class="block font-semibold text-crimson">Địa chỉ:</label>
+          <input id="editMemAddress" type="text" value="${String(member.address || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" placeholder="Địa chỉ hiện nay hoặc quê quán" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <label class="block font-semibold text-crimson">Ghi chú:</label>
+          <textarea id="editMemNote" rows="2" placeholder="Ví dụ: Liệt sĩ, thông tin cần lưu ý..." class="w-full p-2 border border-gold/70 rounded-lg bg-white">${String(member.note || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
           <label class="block font-semibold text-crimson">Chức vụ:</label>
           <input id="editMemPosition" type="text" value="${String(member.position || member.role || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" placeholder="Nhập chức vụ (nếu có)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <label class="block font-semibold text-crimson">Số điện thoại:</label>
@@ -2355,8 +2412,11 @@
             <span>Đã mất (hiển thị ngày giỗ)</span>
           </label>
           <div id="editMemDeathWrap" class="${isDeceased ? '' : 'hidden'} space-y-1">
-            <label class="block font-semibold text-crimson">Ngày giỗ (Âm lịch):</label>
-            <input id="editMemDeath" type="text" value="${(member.death || '').replace(/"/g, '&quot;')}" placeholder="vd: 25/03 ÂL" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+            <label class="block font-semibold text-crimson">Loại lịch ngày giỗ:</label>
+            <select id="editMemDeathCalendar" class="w-full p-2 border border-gold/70 rounded-lg bg-white"><option value="AL" ${(member.deathCalendar || 'AL') === 'AL' ? 'selected' : ''}>Âm lịch (AL)</option><option value="DL" ${member.deathCalendar === 'DL' ? 'selected' : ''}>Dương lịch (DL)</option></select>
+            <label class="block font-semibold text-crimson">Ngày giỗ:</label>
+            <input id="editMemDeath" type="text" value="${(member.death || '').replace(/"/g, '&quot;')}" placeholder="Nhập ngày/tháng, ví dụ 25/03" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+            <p class="text-[10px] text-[#806b58] mt-1">Chọn AL hoặc DL theo ngày ghi trong gia phả.</p>
           </div>
           ${!isRoot ? `
             <label class="block font-semibold text-crimson">Chọn Bố (để nối lại đường dây):</label>
@@ -2372,6 +2432,7 @@
           ` : ''}
         </div>`
       );
+      renderSpouseRows('editMemSpouses', member.spouses || (member.spouse ? [{type:'Vợ',name:member.spouse,birthYear:member.spouseBirthYear || '',address:member.address || ''}] : [{type:'Vợ',name:'',birthYear:'',address:''}]));
     }
 
     function saveMemberEdit(branchKey, memberId) {
@@ -2383,20 +2444,33 @@
 
       const newName = document.getElementById('editMemName').value.trim();
       const newBirth = document.getElementById('editMemBirth').value.trim();
+      const newSpouses = readSpouseRows('editMemSpouses');
+      const newSpouse = newSpouses[0]?.name || '';
+      const newSpouseBirth = newSpouses[0]?.birthYear || '';
+      const newAddress = document.getElementById('editMemAddress')?.value.trim() || '';
+      const newNote = document.getElementById('editMemNote')?.value.trim() || '';
       const newPhone = document.getElementById('editMemPhone')?.value.trim() || '';
       const newPosition = document.getElementById('editMemPosition')?.value.trim() || '';
       const isDeceased = Boolean(document.getElementById('editMemDeceased')?.checked);
       const newDeath = isDeceased ? (document.getElementById('editMemDeath')?.value.trim() || '') : '';
+      const newDeathCalendar = document.getElementById('editMemDeathCalendar')?.value || 'AL';
       if (!newName) return;
 
       member.name = newName;
       member.birthYear = newBirth;
+      member.spouse = newSpouse;
+      member.spouseBirthYear = newSpouseBirth;
+      member.spouses = newSpouses;
+      if (newSpouses[0]?.address) member.spouseAddress = newSpouses[0].address;
+      member.address = newAddress;
+      member.note = newNote;
       member.phone = newPhone;
       member.phoneNumber = newPhone;
       member.position = newPosition;
       member.role = newPosition;
       member.isDeceased = isDeceased;
       member.death = newDeath;
+      member.deathCalendar = newDeathCalendar;
       if (!isRoot) {
         const fatherSelect = document.getElementById('editMemFather');
         if (fatherSelect) {
@@ -2431,7 +2505,7 @@
     function openSearchTips() {
       openModal(
         'Hướng dẫn tìm kiếm',
-        `<p>Bạn có thể gõ tên thành viên (vd: <em>Luyện</em>, <em>Hùng</em>, <em>Ánh</em>...) hoặc tên chi để tra cứu nhanh trên <strong>Cây gia phả</strong> và bảng <strong>Cỗ họ năm 2026</strong>.</p>`
+        `<p>Bạn có thể gõ tên thành viên (vd: <em>Luyện</em>, <em>Hùng</em>, <em>Ánh</em>...) hoặc tên chi để tra cứu nhanh trên <strong>Cây gia phả</strong> và bảng <strong>Cỗ họ năm ${getBanquetYear()}</strong>.</p>`
       );
     }
 
@@ -2714,21 +2788,29 @@
     }
 
     function checkTomorrowDeathAnniversaries() {
+      // Browser notification can be delivered only when permission is granted and this page/app is running.
+      const now = new Date();
+      if (now.getHours() !== 8) return;
+      const dayKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+      try { if (localStorage.getItem('deathReminderSentAt') === dayKey) return; } catch(e) {}
       const sub = appState.notifyBranch || 'all';
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
       const lunarTomorrow = solarToLunarVN(tomorrow);
-      const tomorrowKey = `${String(lunarTomorrow.day).padStart(2, '0')}/${String(lunarTomorrow.month).padStart(2, '0')}`;
-
+      const lunarKey = `${String(lunarTomorrow.day).padStart(2, '0')}/${String(lunarTomorrow.month).padStart(2, '0')}`;
+      const solarKey = `${String(tomorrow.getDate()).padStart(2, '0')}/${String(tomorrow.getMonth()+1).padStart(2, '0')}`;
       const matches = (appState.announcements || []).filter(item => {
         if (item.type !== 'death') return false;
         const inBranch = sub === 'all' || item.branch === 'all' || item.branch === sub;
-        return inBranch && (item.date || '').includes(tomorrowKey);
+        const key = item.calendar === 'DL' ? solarKey : lunarKey;
+        const dateText = String(item.date || '').match(/(\d{1,2}\s*[/.-]\s*\d{1,2})/);
+        const normalized = dateText ? dateText[1].split(/[/.-]/).map(v=>String(parseInt(v.trim(),10)).padStart(2,'0')).join('/') : '';
+        return inBranch && normalized === key;
       });
-
       if (matches.length > 0) {
-        const msg = matches.map(m => `${m.title} (${m.date})`).join('\n');
-        sendPushNotification('🕯️ Nhắc ngày giỗ ngày mai - Họ Lê Vinh', msg);
+        const msg = matches.map(m => `${m.title} (${m.date} ${m.calendar || 'AL'})`).join('\n');
+        if (sendPushNotification('🕯️ Nhắc ngày giỗ ngày mai - Họ Lê Vinh', msg)) {
+          try { localStorage.setItem('deathReminderSentAt', dayKey); } catch(e) {}
+        }
       }
     }
 
@@ -2884,7 +2966,22 @@
       openModal('Chi tiết Thông báo & Ngày giỗ', bodyHtml);
     }
 
+    // Năm Cỗ họ chỉ chuyển sang năm kế tiếp sau 12:00 trưa ngày 15 tháng Chạp âm lịch.
+    // Trước thời điểm đó, giữ năm âm lịch hiện tại làm năm Cỗ họ.
+    function getBanquetYear(now = new Date()) {
+      const lunar = solarToLunarVN(now);
+      const passedCutoff = Number(lunar.month) === 12 && Number(lunar.day) >= 15 &&
+        (Number(lunar.day) > 15 || now.getHours() >= 12);
+      return Number(lunar.year) + (passedCutoff ? 1 : 0);
+    }
+
+    function updateBanquetYearTitle() {
+      const title = document.getElementById('banquetYearTitle');
+      if (title) title.textContent = `Cỗ họ năm ${getBanquetYear()}`;
+    }
+
     function renderBanquetTable() {
+      updateBanquetYearTitle();
       const tbody = document.getElementById('banquetTableBody');
       if (!tbody) return;
       const rows = appState.banquet || [];
@@ -2953,6 +3050,9 @@
               life: node.birthYear ? `Sinh năm ${node.birthYear}` : (node.life || 'Đang cập nhật'),
               death: isDeceased ? (node.death || '') : '',
               phone: node.phone || node.phoneNumber || '',
+              spouse: node.spouse || '',
+              spouseBirthYear: node.spouseBirthYear || '',
+              address: node.address || '',
               note: node.note || ''
             });
           }
@@ -2979,8 +3079,9 @@
               : '';
             const memberInfo = encodeURIComponent(JSON.stringify({
               id: r.id, branchKey: r.branchKey, branch: r.branchTitle, name: r.name,
-              gen: r.gen, life: r.life, isDeceased: r.isDeceased, death: r.death,
-              phone: r.phone, note: r.note
+              gen: r.gen, life: r.life, isDeceased: r.isDeceased, death: r.death, deathCalendar: r.deathCalendar || 'AL',
+              phone: r.phone, spouse: r.spouse, spouseBirthYear: r.spouseBirthYear,
+              address: r.address, note: r.note
             }));
             return `<button onclick="closeSearchAndShowMember('${memberInfo}')" class="w-full text-left px-4 py-2.5 hover:bg-[#faf3e3] border-b border-cream-border last:border-none flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -3373,8 +3474,12 @@
           life: node.birthYear ? `Sinh năm ${node.birthYear}` : (node.life || 'Đang cập nhật'),
           isDeceased,
           death: isDeceased ? (node.death || '') : '',
-          note: father ? `Con của ${father.name}` : 'Trưởng Chi',
-          phone: node.phone || node.phoneNumber || ''
+          deathCalendar: node.deathCalendar || 'AL',
+          note: node.note || (father ? `Con của ${father.name}` : 'Trưởng Chi'),
+          phone: node.phone || node.phoneNumber || '',
+          spouse: node.spouse || '',
+          spouseBirthYear: node.spouseBirthYear || '',
+          address: node.address || ''
         }));
 
         const lifeLine = isRoot
@@ -3537,11 +3642,14 @@
       }
     }, 4000);
     renderBanquetTable();
+    // Cập nhật ngay khi qua mốc 12:00 trưa ngày 15 tháng Chạp nếu app vẫn đang mở.
+    setInterval(updateBanquetYearTitle, 30 * 1000);
     renderAffairs();
     renderFamilyContactSettings();
     syncAdminView();
     navigateTo('home');
     checkTomorrowDeathAnniversaries();
+    setInterval(checkTomorrowDeathAnniversaries, 60 * 1000);
   </script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
