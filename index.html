@@ -424,7 +424,7 @@
       position: fixed !important;
       left: 0 !important;
       right: 0 !important;
-      bottom: 3mm !important;
+      bottom: 6mm !important;
       width: 100% !important;
       max-width: none !important;
       margin: 0 !important;
@@ -471,7 +471,7 @@
         footer.style.setProperty('position', 'fixed', 'important');
         footer.style.setProperty('left', '0', 'important');
         footer.style.setProperty('right', '0', 'important');
-        footer.style.setProperty('bottom', '3mm', 'important');
+        footer.style.setProperty('bottom', '6mm', 'important');
         footer.style.setProperty('width', '100%', 'important');
         footer.style.setProperty('box-sizing', 'border-box', 'important');
         footer.style.setProperty('height', '24px', 'important');
@@ -2277,18 +2277,26 @@
       const deathLine = info.isDeceased
         ? `<p><strong>Ngày giỗ (${info.deathCalendar === 'DL' ? 'DL' : 'AL'}):</strong> ${info.death || 'Chưa cập nhật'}</p>`
         : '';
+      const positionLine = info.position || info.role
+        ? `<div class="text-[11px] text-[#5c4632] font-normal -mt-1 mb-1">${escapeAlbumText(info.position || info.role)}</div>`
+        : '';
+      const fatherLine = info.fatherName
+        ? `<p><strong>Con của:</strong> ${escapeAlbumText(info.fatherName)}</p>`
+        : '';
 
       openModal(
         info.name,
         `<div class="space-y-1.5 text-[13px]">
+          ${positionLine}
+          ${fatherLine}
           <p><strong>Chi:</strong> ${info.branch || '—'}</p>
           <p><strong>Đời thứ:</strong> ${info.gen || '—'}</p>
-          <p><strong>Thông tin:</strong> ${info.life || 'Đang cập nhật'}</p>
-          ${(info.spouses && info.spouses.length ? info.spouses : (info.spouse ? [{type:'Vợ/chồng',name:info.spouse,birthYear:info.spouseBirthYear,address:info.spouseAddress || ''}] : [])).map((sp,i) => `<p><strong>${escapeAlbumText(sp.type || 'Vợ/chồng')} ${i+1}:</strong> ${escapeAlbumText(sp.name || 'Chưa cập nhật')}${sp.birthYear ? ` — sinh năm ${escapeAlbumText(sp.birthYear)}` : ''}${sp.address ? ` — địa chỉ: ${escapeAlbumText(sp.address)}` : ''}</p>`).join('')}
+          <p>${(info.life || 'Đang cập nhật').startsWith('Sinh năm:') ? `<strong>Sinh năm:</strong> ${escapeAlbumText((info.life || '').slice('Sinh năm:'.length).trim())}` : `<strong>${escapeAlbumText(info.life || 'Đang cập nhật')}</strong>`}</p>
+          ${(() => { const spouses = info.spouses && info.spouses.length ? info.spouses : (info.spouse ? [{type:'Vợ',name:info.spouse,birthYear:info.spouseBirthYear,address:info.spouseAddress || ''}] : []); const counts = {}; spouses.forEach(sp => { const t = sp.type || 'Vợ'; counts[t] = (counts[t] || 0) + 1; }); const seen = {}; return spouses.map(sp => { const type = sp.type || 'Vợ'; seen[type] = (seen[type] || 0) + 1; const label = counts[type] > 1 && seen[type] > 1 ? `${type} ${seen[type]}` : type; return `<p><strong>${escapeAlbumText(label)}:</strong> ${escapeAlbumText(sp.name || 'Chưa cập nhật')}${sp.birthYear ? ` — sinh năm ${escapeAlbumText(sp.birthYear)}` : ''}${sp.address ? ` — địa chỉ: ${escapeAlbumText(sp.address)}` : ''}</p>`; }).join(''); })()}
           ${info.address ? `<p><strong>Địa chỉ:</strong> ${escapeAlbumText(info.address)}</p>` : ''}
           ${info.phone ? `<p><strong>Số điện thoại:</strong> <a href="tel:${String(info.phone).replace(/[^0-9+]/g, '')}" class="text-blue-700 underline font-semibold cursor-pointer" title="Nhấn để mở ứng dụng gọi điện" aria-label="Gọi số ${info.phone}">${escapeAlbumText(info.phone)}</a></p>` : ''}
           ${deathLine}
-          ${info.note ? `<p class="pt-1 text-[#5c4632] italic"><strong>Ghi chú:</strong> ${escapeAlbumText(info.note)}</p>` : ''}
+          ${info.note ? `<p class="pt-1 text-[#5c4632] italic">${escapeAlbumText(info.note)}</p>` : ''}
           ${adminEditBtn}
         </div>`
       );
@@ -3559,7 +3567,10 @@
           branch: branch.title,
           name: node.name,
           gen: node.gen,
-          life: node.birthYear ? `Sinh năm ${node.birthYear}` : (node.life || 'Đang cập nhật'),
+          life: node.birthYear ? `Sinh năm: ${node.birthYear}` : (node.life || 'Đang cập nhật'),
+          fatherName: father ? father.name : '',
+          position: node.position || node.role || '',
+          spouses: Array.isArray(node.spouses) ? node.spouses : [],
           isDeceased,
           death: isDeceased ? (node.death || '') : '',
           deathCalendar: node.deathCalendar || 'AL',
