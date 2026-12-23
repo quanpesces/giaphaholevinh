@@ -1969,16 +1969,21 @@
         <input data-spouse-name class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Họ tên ${sp.type || 'vợ/chồng'}" value="${String(sp.name || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
         <input data-spouse-birth class="w-full p-2 border border-gold/70 rounded-lg bg-white" inputmode="numeric" placeholder="Năm sinh" value="${String(sp.birthYear || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
         <input data-spouse-address class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Địa chỉ vợ/chồng" value="${String(sp.address || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
+        <label class="block text-[11px] font-semibold text-crimson">Ngày giỗ của vợ/chồng:</label>
+        <div class="grid grid-cols-2 gap-2">
+          <select data-spouse-death-calendar class="w-full p-2 border border-gold/70 rounded-lg bg-white"><option value="AL" ${(sp.deathCalendar || 'AL') === 'AL' ? 'selected' : ''}>Âm lịch (AL)</option><option value="DL" ${sp.deathCalendar === 'DL' ? 'selected' : ''}>Dương lịch (DL)</option></select>
+          <input data-spouse-death class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Ngày/tháng, VD 25/03" value="${String(sp.death || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
+        </div>
       </div>`).join('');
     }
     function addSpouseRow(containerId) {
       const c = document.getElementById(containerId); if (!c) return;
       const rows = [...c.querySelectorAll('[data-spouse-row]')].map(r => ({type:r.querySelector('[data-spouse-type]').value,name:r.querySelector('[data-spouse-name]').value,birthYear:r.querySelector('[data-spouse-birth]').value,address:r.querySelector('[data-spouse-address]').value}));
-      rows.push({type:'Vợ',name:'',birthYear:'',address:''}); renderSpouseRows(containerId, rows);
+      rows.push({type:'Vợ',name:'',birthYear:'',address:'',death:'',deathCalendar:'AL'}); renderSpouseRows(containerId, rows);
     }
     function readSpouseRows(containerId) {
       const c = document.getElementById(containerId); if (!c) return [];
-      return [...c.querySelectorAll('[data-spouse-row]')].map(r => ({type:r.querySelector('[data-spouse-type]').value,name:r.querySelector('[data-spouse-name]').value.trim(),birthYear:r.querySelector('[data-spouse-birth]').value.trim(),address:r.querySelector('[data-spouse-address]').value.trim()})).filter(x => x.name || x.birthYear || x.address);
+      return [...c.querySelectorAll('[data-spouse-row]')].map(r => ({type:r.querySelector('[data-spouse-type]').value,name:r.querySelector('[data-spouse-name]').value.trim(),birthYear:r.querySelector('[data-spouse-birth]').value.trim(),address:r.querySelector('[data-spouse-address]').value.trim(),death:r.querySelector('[data-spouse-death]')?.value.trim() || '',deathCalendar:r.querySelector('[data-spouse-death-calendar]')?.value || 'AL'})).filter(x => x.name || x.birthYear || x.address || x.death);
     }
 
     function addNewMember() {
@@ -2292,7 +2297,7 @@
           <p><strong>Chi:</strong> ${info.branch || '—'}</p>
           <p><strong>Đời thứ:</strong> ${info.gen || '—'}</p>
           <p>${(info.life || 'Đang cập nhật').startsWith('Sinh năm:') ? `<strong>Sinh năm:</strong> ${escapeAlbumText((info.life || '').slice('Sinh năm:'.length).trim())}` : `<strong>${escapeAlbumText(info.life || 'Đang cập nhật')}</strong>`}</p>
-          ${(() => { const spouses = info.spouses && info.spouses.length ? info.spouses : (info.spouse ? [{type:'Vợ',name:info.spouse,birthYear:info.spouseBirthYear,address:info.spouseAddress || ''}] : []); const counts = {}; spouses.forEach(sp => { const t = sp.type || 'Vợ'; counts[t] = (counts[t] || 0) + 1; }); const seen = {}; return spouses.map(sp => { const type = sp.type || 'Vợ'; seen[type] = (seen[type] || 0) + 1; const label = counts[type] > 1 && seen[type] > 1 ? `${type} ${seen[type]}` : type; return `<p><strong>${escapeAlbumText(label)}:</strong> ${escapeAlbumText(sp.name || 'Chưa cập nhật')}${sp.birthYear ? ` — sinh năm ${escapeAlbumText(sp.birthYear)}` : ''}${sp.address ? ` — địa chỉ: ${escapeAlbumText(sp.address)}` : ''}</p>`; }).join(''); })()}
+          ${(() => { const spouses = info.spouses && info.spouses.length ? info.spouses : (info.spouse ? [{type:'Vợ',name:info.spouse,birthYear:info.spouseBirthYear,address:info.spouseAddress || ''}] : []); const counts = {}; spouses.forEach(sp => { const t = sp.type || 'Vợ'; counts[t] = (counts[t] || 0) + 1; }); const seen = {}; return spouses.map(sp => { const type = sp.type || 'Vợ'; seen[type] = (seen[type] || 0) + 1; const label = counts[type] > 1 && seen[type] > 1 ? `${type} ${seen[type]}` : type; return `<p><strong>${escapeAlbumText(label)}:</strong> ${escapeAlbumText(sp.name || 'Chưa cập nhật')}${sp.birthYear ? ` — sinh năm ${escapeAlbumText(sp.birthYear)}` : ''}${sp.address ? ` — địa chỉ: ${escapeAlbumText(sp.address)}` : ''}${sp.death ? `<br><span class="text-[11px] text-[#6d5947]">Ngày giỗ (${sp.deathCalendar === 'DL' ? 'DL' : 'AL'}): ${escapeAlbumText(sp.death)}</span>` : ''}</p>`; }).join(''); })()}
           ${info.address ? `<p><strong>Địa chỉ:</strong> ${escapeAlbumText(info.address)}</p>` : ''}
           ${info.phone ? `<p><strong>Số điện thoại:</strong> <a href="tel:${String(info.phone).replace(/[^0-9+]/g, '')}" class="text-blue-700 underline font-semibold cursor-pointer" title="Nhấn để mở ứng dụng gọi điện" aria-label="Gọi số ${info.phone}">${escapeAlbumText(info.phone)}</a></p>` : ''}
           ${deathLine}
@@ -2441,7 +2446,7 @@
           ` : ''}
         </div>`
       );
-      renderSpouseRows('editMemSpouses', member.spouses || (member.spouse ? [{type:'Vợ',name:member.spouse,birthYear:member.spouseBirthYear || '',address:member.address || ''}] : [{type:'Vợ',name:'',birthYear:'',address:''}]));
+      renderSpouseRows('editMemSpouses', member.spouses || (member.spouse ? [{type:'Vợ',name:member.spouse,birthYear:member.spouseBirthYear || '',address:member.address || '',death:member.spouseDeath || '',deathCalendar:member.spouseDeathCalendar || 'AL'}] : [{type:'Vợ',name:'',birthYear:'',address:'',death:'',deathCalendar:'AL'}]));
     }
 
     function saveMemberEdit(branchKey, memberId) {
@@ -2471,6 +2476,8 @@
       member.spouseBirthYear = newSpouseBirth;
       member.spouses = newSpouses;
       if (newSpouses[0]?.address) member.spouseAddress = newSpouses[0].address;
+      member.spouseDeath = newSpouses[0]?.death || '';
+      member.spouseDeathCalendar = newSpouses[0]?.deathCalendar || 'AL';
       member.address = newAddress;
       member.note = newNote;
       member.phone = newPhone;
@@ -3570,7 +3577,7 @@
           life: node.birthYear ? `Sinh năm: ${node.birthYear}` : (node.life || 'Đang cập nhật'),
           fatherName: father ? father.name : '',
           position: node.position || node.role || '',
-          spouses: Array.isArray(node.spouses) ? node.spouses : [],
+          spouses: Array.isArray(node.spouses) ? node.spouses : (node.spouse ? [{type:'Vợ',name:node.spouse,birthYear:node.spouseBirthYear || '',address:node.spouseAddress || '',death:node.spouseDeath || '',deathCalendar:node.spouseDeathCalendar || 'AL'}] : []),
           isDeceased,
           death: isDeceased ? (node.death || '') : '',
           deathCalendar: node.deathCalendar || 'AL',
