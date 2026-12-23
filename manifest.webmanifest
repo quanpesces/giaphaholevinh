@@ -1,0 +1,11 @@
+{
+  "name": "Họ Lê Vinh - Gia phả Dòng tộc",
+  "short_name": "Gia phả Lê Vinh",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f1df",
+  "theme_color": "#7b1e25",
+  "lang": "vi",
+  "description": "Ứng dụng gia phả Họ Lê Vinh"
+}

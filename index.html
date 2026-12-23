@@ -411,6 +411,7 @@
   </style>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="manifest" href="./manifest.webmanifest" />
 </head>
 <body>
   <style>
@@ -3894,5 +3895,22 @@
       }
     }
   </script>
+
+  <script>
+    // Đăng ký Service Worker để cache website và hỗ trợ mở lại khi mất mạng.
+    // Việc này KHÔNG tự tạo lịch báo giỗ khi trình duyệt đã đóng.
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./service-worker.js')
+          .then(function (registration) {
+            console.log('[Offline] Service Worker đã đăng ký:', registration.scope);
+          })
+          .catch(function (error) {
+            console.error('[Offline] Không đăng ký được Service Worker:', error);
+          });
+      });
+    }
+  </script>
+
 </body>
 </html>
