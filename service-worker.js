@@ -1,6 +1,6 @@
 /* HỌ LÊ VINH - cache website để có thể mở lại khi offline.
    Không chứa khóa bí mật và không gửi/xóa dữ liệu Firebase. */
-const CACHE_VERSION = 'ho-le-vinh-cache-v1';
+const CACHE_VERSION = 'ho-le-vinh-cache-v2';
 const APP_SHELL = [
   './',
   './index.html',
