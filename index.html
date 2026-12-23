@@ -2300,7 +2300,7 @@
         `<div class="space-y-1.5 text-[13px]">
           ${positionLine}
           ${fatherLine}
-          <p><strong>Chi:</strong> ${String(info.branch || '—').replace(/^Chi\\s*:?\\s*/i, '')}</p>
+          <p><strong>Chi:</strong> ${String(info.branch || '—').replace(/^Chi\s*:?\s*/i, '')}</p>
           <p><strong>Đời thứ:</strong> ${info.gen || '—'}</p>
           <p>${(info.life || 'Đang cập nhật').startsWith('Sinh năm:') ? `<strong>Sinh năm:</strong> ${escapeAlbumText((info.life || '').slice('Sinh năm:'.length).trim())}` : `<strong>${escapeAlbumText(info.life || 'Đang cập nhật')}</strong>`}</p>
           ${(() => { const spouses = info.spouses && info.spouses.length ? info.spouses : (info.spouse ? [{type:'Vợ',name:info.spouse,birthYear:info.spouseBirthYear,address:info.spouseAddress || ''}] : []); const counts = {}; spouses.forEach(sp => { const t = sp.type || 'Vợ'; counts[t] = (counts[t] || 0) + 1; }); const seen = {}; return spouses.map(sp => { const type = sp.type || 'Vợ'; seen[type] = (seen[type] || 0) + 1; const label = counts[type] > 1 && seen[type] > 1 ? `${type} ${seen[type]}` : type; return `<p><strong>${escapeAlbumText(label)}:</strong> ${escapeAlbumText(sp.name || 'Chưa cập nhật')}${sp.birthYear ? ` — sinh năm ${escapeAlbumText(sp.birthYear)}` : ''}${sp.address ? ` — địa chỉ: ${escapeAlbumText(sp.address)}` : ''}${sp.death ? `<br><span class="text-[11px] text-[#6d5947]">Ngày giỗ (${sp.deathCalendar === 'DL' ? 'DL' : 'AL'}): ${escapeAlbumText(sp.death)}</span>` : ''}</p>`; }).join(''); })()}
