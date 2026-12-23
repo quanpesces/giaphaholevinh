@@ -896,6 +896,18 @@
               class="w-full py-3 px-4 bg-white border-2 border-cream-border rounded-2xl shadow-sm font-bold text-[14px] text-[#1c140e]">
               Chỉnh sửa tiêu đề và logo
             </button>
+            <div class="bg-white border-2 border-cream-border rounded-2xl p-4 shadow-sm space-y-3">
+              <h3 class="font-serif text-[15px] font-bold text-crimson">🔔 Cài đặt thông báo ngày giỗ</h3>
+              <label class="flex items-center gap-3 text-[13px] font-semibold text-[#3b2b1d]">
+                <input id="deathReminderEnabledSetting" type="checkbox" class="w-5 h-5 accent-[#7b1e25]" onchange="saveDeathReminderSettings()">
+                Bật thông báo nhắc ngày giỗ
+              </label>
+              <label class="block text-[12px] font-semibold text-[#6d5947]">Giờ nhắc mỗi ngày
+                <input id="deathReminderTimeSetting" type="time" value="08:00" class="mt-1 w-full p-2.5 border border-gold/70 rounded-lg bg-[#faf6ee] text-[14px]" onchange="saveDeathReminderSettings()">
+              </label>
+              <button type="button" onclick="requestDeathReminderPermission()" class="w-full py-2.5 rounded-xl crimson-gradient text-gold-light font-bold text-[13px]">Cho phép thông báo trên thiết bị</button>
+              <p id="deathReminderSettingStatus" class="text-[11px] leading-relaxed text-[#6d5947]">Thông báo website chỉ kiểm tra khi trang/app đang chạy. Khi đã đóng website hoặc thiết bị mất mạng, website không thể bảo đảm tự báo đúng giờ; APK Android cần lịch thông báo cục bộ riêng.</p>
+            </div>
             <button onclick="openEditAnnouncementsModal()"
               class="w-full py-4 px-4 bg-white border-2 border-cream-border rounded-2xl shadow-sm font-bold text-[16.5px] text-[#1c140e] hover:border-gold active:scale-[0.98] transition">
               Thông báo
@@ -2788,10 +2800,65 @@
       return false;
     }
 
+    function getDeathReminderSettings() {
+      try {
+        const raw = localStorage.getItem('hoLeVinhDeathReminderSettings');
+        const value = raw ? JSON.parse(raw) : {};
+        return {
+          enabled: value.enabled !== false,
+          time: /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value.time || '') ? value.time : '08:00'
+        };
+      } catch (e) { return { enabled: true, time: '08:00' }; }
+    }
+
+    function renderDeathReminderSettings() {
+      const settings = getDeathReminderSettings();
+      const enabled = document.getElementById('deathReminderEnabledSetting');
+      const time = document.getElementById('deathReminderTimeSetting');
+      const status = document.getElementById('deathReminderSettingStatus');
+      if (enabled) enabled.checked = settings.enabled;
+      if (time) time.value = settings.time;
+      if (status) status.textContent = 'Thông báo ngày giỗ: ' + (settings.enabled ? 'Đang bật' : 'Đang tắt') + ' · Giờ nhắc: ' + settings.time + '. Website chỉ kiểm tra khi trang/app đang chạy; APK cần lịch cục bộ riêng để báo khi đã đóng ứng dụng.';
+    }
+
+    function saveDeathReminderSettings() {
+      const enabled = document.getElementById('deathReminderEnabledSetting');
+      const time = document.getElementById('deathReminderTimeSetting');
+      const settings = {
+        enabled: enabled ? enabled.checked : true,
+        time: time && time.value ? time.value : '08:00'
+      };
+      try { localStorage.setItem('hoLeVinhDeathReminderSettings', JSON.stringify(settings)); } catch (e) {}
+      renderDeathReminderSettings();
+      if (settings.enabled) requestDeathReminderPermission(false);
+    }
+
+    async function requestDeathReminderPermission(showAlert = true) {
+      if (!('Notification' in window)) {
+        if (showAlert) alert('Trình duyệt này không hỗ trợ thông báo. Hãy thử Chrome trên Android.');
+        return false;
+      }
+      try {
+        const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+        const status = document.getElementById('deathReminderSettingStatus');
+        if (status) status.textContent = permission === 'granted'
+          ? 'Đã cấp quyền thông báo. Lưu ý: website chỉ kiểm tra giờ nhắc khi trang/app đang chạy.'
+          : 'Chưa được cấp quyền thông báo. Hãy cho phép thông báo trong cài đặt trình duyệt/điện thoại.';
+        if (showAlert) alert(permission === 'granted' ? 'Đã cho phép thông báo trên thiết bị.' : 'Bạn chưa cấp quyền thông báo.');
+        return permission === 'granted';
+      } catch (e) {
+        if (showAlert) alert('Không thể xin quyền thông báo. Hãy kiểm tra cài đặt trình duyệt.');
+        return false;
+      }
+    }
+
     function checkTomorrowDeathAnniversaries() {
-      // Browser notification can be delivered only when permission is granted and this page/app is running.
+      // Website chỉ kiểm tra giờ nhắc khi trang/app đang chạy; không bảo đảm khi đã đóng.
+      const settings = getDeathReminderSettings();
+      if (!settings.enabled) return;
       const now = new Date();
-      if (now.getHours() !== 8) return;
+      const currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      if (currentTime !== settings.time) return;
       const dayKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
       try { if (localStorage.getItem('deathReminderSentAt') === dayKey) return; } catch(e) {}
       const sub = appState.notifyBranch || 'all';
@@ -3649,6 +3716,7 @@
     renderFamilyContactSettings();
     syncAdminView();
     navigateTo('home');
+    renderDeathReminderSettings();
     checkTomorrowDeathAnniversaries();
     setInterval(checkTomorrowDeathAnniversaries, 60 * 1000);
   </script>
