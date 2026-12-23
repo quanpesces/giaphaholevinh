@@ -898,10 +898,6 @@
             </button>
             <div class="bg-white border-2 border-cream-border rounded-2xl p-4 shadow-sm space-y-3">
               <h3 class="font-serif text-[15px] font-bold text-crimson">🔔 Cài đặt thông báo ngày giỗ</h3>
-              <label class="flex items-center gap-3 text-[13px] font-semibold text-[#3b2b1d]">
-                <input id="deathReminderEnabledSetting" type="checkbox" class="w-5 h-5 accent-[#7b1e25]" onchange="saveDeathReminderSettings()">
-                Bật thông báo nhắc ngày giỗ
-              </label>
               <p class="text-[12px] font-semibold text-[#6d5947]">Giờ nhắc cố định: <span class="text-[#6b0b0e] font-bold">08:00 sáng, trước ngày giỗ 1 ngày</span></p>
               <p id="deathReminderSettingStatus" class="text-[11px] leading-relaxed text-[#6d5947]">Thông báo website chỉ kiểm tra khi trang/app đang chạy. Khi đã đóng website hoặc thiết bị mất mạng, website không thể bảo đảm tự báo đúng giờ; APK Android cần lịch thông báo cục bộ riêng.</p>
             </div>
@@ -2798,27 +2794,18 @@
     }
 
     function getDeathReminderSettings() {
-      try {
-        const raw = localStorage.getItem('hoLeVinhDeathReminderSettings');
-        const value = raw ? JSON.parse(raw) : {};
-        return { enabled: value.enabled !== false, time: '08:00' };
-      } catch (e) { return { enabled: true, time: '08:00' }; }
+      return { enabled: true, time: '08:00' };
     }
 
     function renderDeathReminderSettings() {
-      const settings = getDeathReminderSettings();
-      const enabled = document.getElementById('deathReminderEnabledSetting');
       const status = document.getElementById('deathReminderSettingStatus');
-      if (enabled) enabled.checked = settings.enabled;
-      if (status) status.textContent = 'Thông báo ngày giỗ: ' + (settings.enabled ? 'Đang bật' : 'Đang tắt') + ' · Giờ nhắc cố định: 08:00 sáng, trước ngày giỗ 1 ngày. Website chỉ kiểm tra khi trang/app đang chạy; APK cần lịch cục bộ riêng để báo khi đã đóng ứng dụng.';
+      if (status) status.textContent = 'Thông báo ngày giỗ được cố định lúc 08:00 sáng, trước ngày giỗ 1 ngày. Website chỉ kiểm tra khi trang/app đang chạy; APK cần lịch cục bộ riêng để báo khi đã đóng ứng dụng.';
+      try { localStorage.setItem('hoLeVinhDeathReminderSettings', JSON.stringify({ enabled: true, time: '08:00' })); } catch (e) {}
     }
 
     function saveDeathReminderSettings() {
-      const enabled = document.getElementById('deathReminderEnabledSetting');
-      const settings = { enabled: enabled ? enabled.checked : true, time: '08:00' };
-      try { localStorage.setItem('hoLeVinhDeathReminderSettings', JSON.stringify(settings)); } catch (e) {}
       renderDeathReminderSettings();
-      if (settings.enabled) requestDeathReminderPermission(false);
+      requestDeathReminderPermission(false);
     }
 
     function isIOSDevice() {
@@ -2894,7 +2881,6 @@
     function checkTomorrowDeathAnniversaries() {
       // Website chỉ kiểm tra giờ nhắc khi trang/app đang chạy; không bảo đảm khi đã đóng.
       const settings = getDeathReminderSettings();
-      if (!settings.enabled) return;
       const now = new Date();
       const currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
       if (currentTime !== settings.time) return;
