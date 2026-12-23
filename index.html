@@ -261,43 +261,49 @@
     }
     .branch-lines {
       position: relative;
-      height: 30px;
+      display: block;
+      height: 34px;
       width: 100%;
       min-width: 0;
       box-sizing: border-box;
+      flex: 0 0 34px;
+      overflow: visible;
+      z-index: 2;
+      pointer-events: none;
     }
     .branch-lines .connector-vertical {
       position: absolute;
       top: 0;
       left: 50%;
-      width: 2px;
-      height: 14px;
-      background: #dec89c;
+      width: 3px;
+      height: 16px;
+      background: #8b6a32;
       transform: translateX(-50%);
     }
     .branch-lines .connector-horizontal {
       position: absolute;
-      top: 14px;
-      height: 2px;
-      background: #dec89c;
+      top: 15px;
+      height: 3px;
+      background: #8b6a32;
+      border-radius: 2px;
     }
     .branch-lines .branch-drop {
       position: absolute;
-      top: 14px;
-      bottom: 0;
-      width: 2px;
-      background: #dec89c;
+      top: 15px;
+      bottom: 2px;
+      width: 3px;
+      background: #8b6a32;
       transform: translateX(-50%);
     }
     .branch-lines .branch-drop::after {
       content: '';
       position: absolute;
-      bottom: -1px;
+      bottom: -2px;
       left: 50%;
       transform: translateX(-50%);
       border-left: 5px solid transparent;
       border-right: 5px solid transparent;
-      border-top: 6px solid #d4a138;
+      border-top: 7px solid #8b6a32;
     }
     .branch-buttons {
       display: grid;
