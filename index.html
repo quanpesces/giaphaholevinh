@@ -430,7 +430,7 @@
       position: fixed !important;
       left: 0 !important;
       right: 0 !important;
-      bottom: 6mm !important;
+      bottom: 11px !important;
       width: 100% !important;
       max-width: none !important;
       margin: 0 !important;
@@ -477,7 +477,7 @@
         footer.style.setProperty('position', 'fixed', 'important');
         footer.style.setProperty('left', '0', 'important');
         footer.style.setProperty('right', '0', 'important');
-        footer.style.setProperty('bottom', '6mm', 'important');
+        footer.style.setProperty('bottom', '11px', 'important');
         footer.style.setProperty('width', '100%', 'important');
         footer.style.setProperty('box-sizing', 'border-box', 'important');
         footer.style.setProperty('height', '24px', 'important');
@@ -1641,9 +1641,52 @@
               connector.appendChild(drop);
             });
           };
-          drawConnectors();
-          requestAnimationFrame(drawConnectors);
-          setTimeout(drawConnectors, 120);
+          // Vẽ lại đường nối CỤ TỔ → CÁC CHI sau khi WebView hoàn tất bố cục.
+          // Android có thể đổi kích thước/đo lại vị trí sau khi quay lại màn cây gia phả.
+          const redrawFounderBranchConnectors = () => {
+            requestAnimationFrame(() => {
+              drawConnectors();
+              requestAnimationFrame(drawConnectors);
+            });
+            [80, 180, 350, 700].forEach(delay => setTimeout(drawConnectors, delay));
+          };
+          redrawFounderBranchConnectors();
+          if (!window.__founderBranchConnectorResizeBound) {
+            window.__founderBranchConnectorResizeBound = true;
+            window.addEventListener('resize', () => {
+              const activeConnector = document.getElementById('treeBranchConnector');
+              if (!activeConnector) return;
+              const activeHome = document.getElementById('treeBranchButtons');
+              if (!activeHome) return;
+              requestAnimationFrame(() => {
+                const rect = activeConnector.getBoundingClientRect();
+                const activeButtons = Array.from(activeHome.querySelectorAll('button'));
+                if (!rect.width || !activeButtons.length) return;
+                const xs = activeButtons.map(btn => {
+                  const r = btn.getBoundingClientRect();
+                  return r.left + r.width / 2 - rect.left;
+                });
+                activeConnector.innerHTML = '';
+                const vertical = document.createElement('div');
+                vertical.className = 'connector-vertical';
+                vertical.style.left = '50%';
+                activeConnector.appendChild(vertical);
+                if (xs.length > 1) {
+                  const horizontal = document.createElement('div');
+                  horizontal.className = 'connector-horizontal';
+                  horizontal.style.left = Math.min(...xs) + 'px';
+                  horizontal.style.width = (Math.max(...xs) - Math.min(...xs)) + 'px';
+                  activeConnector.appendChild(horizontal);
+                }
+                xs.forEach(x => {
+                  const drop = document.createElement('div');
+                  drop.className = 'branch-drop';
+                  drop.style.left = x + 'px';
+                  activeConnector.appendChild(drop);
+                });
+              });
+            });
+          }
         }
       } else if (home) {
         home.innerHTML = entries.map(([key, b]) => `<button onclick="navigateTo('${key}')" class="gold-gradient rounded-xl py-2.5 px-2 shadow-sm active:scale-95 transition text-white font-serif font-bold text-[14px] break-words">${htmlSafe(b.title)}</button>`).join('');
@@ -1682,12 +1725,28 @@
     }
 
     function deleteBranch(key) {
-      if (!appState.branches[key]) return;
-      if (Object.keys(appState.branches).length <= 1) { alert('Phải giữ lại ít nhất một chi.'); return; }
-      if (!confirm(`Bạn có chắc muốn xóa ${appState.branches[key].title}? Dữ liệu thành viên trong chi này sẽ bị xóa.`)) return;
+      if (!appState.branches || !appState.branches[key]) return;
+      if (Object.keys(appState.branches).length <= 1) {
+        openModal('Không thể xóa chi', '<p>Phải giữ lại ít nhất một chi trong cây gia phả.</p><button onclick="closeModal()" class="w-full mt-3 py-2 rounded-lg gold-gradient font-bold">Đóng</button>');
+        return;
+      }
+      const branchTitle = htmlSafe(appState.branches[key].title || key);
+      openModal('Xác nhận xóa chi', `<p>Bạn có chắc muốn xóa <strong>${branchTitle}</strong> không? Toàn bộ thành viên trong chi này sẽ bị xóa khỏi dữ liệu đang dùng.</p><div class="flex gap-2 mt-4"><button onclick="closeModal(); openBranchManagerModal()" class="flex-1 py-2 rounded-lg border border-cream-border font-bold">Hủy</button><button onclick="confirmDeleteBranch('${key}')" class="flex-1 py-2 rounded-lg bg-[#b91c1c] text-white font-bold">Xóa chi</button></div>`);
+    }
+
+    function confirmDeleteBranch(key) {
+      if (!appState.branches || !appState.branches[key]) {
+        openBranchManagerModal();
+        return;
+      }
+      if (Object.keys(appState.branches).length <= 1) {
+        openModal('Không thể xóa chi', '<p>Phải giữ lại ít nhất một chi trong cây gia phả.</p><button onclick="closeModal()" class="w-full mt-3 py-2 rounded-lg gold-gradient font-bold">Đóng</button>');
+        return;
+      }
       delete appState.branches[key];
       if (currentBranchKey === key) currentBranchKey = Object.keys(appState.branches)[0];
-      saveAppState(); renderBranchSelectors();
+      saveAppState();
+      renderBranchSelectors();
       if (currentScreen === key) navigateTo('tree');
       openBranchManagerModal();
     }
@@ -2288,15 +2347,16 @@
       const deathLine = info.isDeceased
         ? `<p><strong>Ngày giỗ (${info.deathCalendar === 'DL' ? 'DL' : 'AL'}):</strong> ${info.death || 'Chưa cập nhật'}</p>`
         : '';
+
+      const memberTitle = info.name || 'Thông tin thành viên';
       const positionLine = info.position || info.role
         ? `<div class="text-[11px] text-[#5c4632] font-normal -mt-1 mb-1">${escapeAlbumText(info.position || info.role)}</div>`
         : '';
       const fatherLine = info.fatherName
         ? `<p><strong>Con của:</strong> ${escapeAlbumText(info.fatherName)}</p>`
         : '';
-
       openModal(
-        info.name,
+        memberTitle,
         `<div class="space-y-1.5 text-[13px]">
           ${positionLine}
           ${fatherLine}
@@ -2307,7 +2367,7 @@
           ${info.address ? `<p><strong>Địa chỉ:</strong> ${escapeAlbumText(info.address)}</p>` : ''}
           ${info.phone ? `<p><strong>Số điện thoại:</strong> <a href="tel:${String(info.phone).replace(/[^0-9+]/g, '')}" class="text-blue-700 underline font-semibold cursor-pointer" title="Nhấn để mở ứng dụng gọi điện" aria-label="Gọi số ${info.phone}">${escapeAlbumText(info.phone)}</a></p>` : ''}
           ${deathLine}
-          ${info.note ? `<p class="pt-1 text-[#5c4632] italic">${escapeAlbumText(info.note)}</p>` : ''}
+          ${info.note && !/^(con của ai|chưa cập nhật|đang cập nhật)$/i.test(String(info.note).trim()) ? `<p class="pt-1 text-[#5c4632] italic">${escapeAlbumText(info.note)}</p>` : ''}
           ${adminEditBtn}
         </div>`
       );
@@ -2673,12 +2733,45 @@
         });
         renderBranchTree(screen, highlightName);
       } else if (screen === 'tree') {
-        renderTombImage();
-        // Khi quay lại cây gia phả, màn hình vừa được hiện nên phải vẽ lại
-        // đường nối sau khi trình duyệt tính lại kích thước thật của các chi.
+        // Khi quay từ một chi về cây chính, WebView có thể giữ nguyên DOM nhưng
+        // chưa đo lại kích thước nên các đường Cụ Tổ → các chi bị mất.
         renderBranchSelectors();
-        requestAnimationFrame(() => requestAnimationFrame(() => renderBranchSelectors()));
-        setTimeout(() => renderBranchSelectors(), 180);
+        renderTombImage();
+        const redrawMainTreeConnectors = () => {
+          const connector = document.getElementById('treeBranchConnector');
+          const buttons = document.getElementById('treeBranchButtons');
+          if (!connector || !buttons || !buttons.querySelector('button')) return;
+          const redraw = () => {
+            const rect = connector.getBoundingClientRect();
+            const btns = Array.from(buttons.querySelectorAll('button'));
+            if (!rect.width || !btns.length) return;
+            const xs = btns.map(btn => {
+              const r = btn.getBoundingClientRect();
+              return r.left + r.width / 2 - rect.left;
+            });
+            connector.innerHTML = '';
+            const vertical = document.createElement('div');
+            vertical.className = 'connector-vertical';
+            vertical.style.left = '50%';
+            connector.appendChild(vertical);
+            if (xs.length > 1) {
+              const horizontal = document.createElement('div');
+              horizontal.className = 'connector-horizontal';
+              horizontal.style.left = Math.min(...xs) + 'px';
+              horizontal.style.width = (Math.max(...xs) - Math.min(...xs)) + 'px';
+              connector.appendChild(horizontal);
+            }
+            xs.forEach(x => {
+              const drop = document.createElement('div');
+              drop.className = 'branch-drop';
+              drop.style.left = x + 'px';
+              connector.appendChild(drop);
+            });
+          };
+          requestAnimationFrame(() => { redraw(); requestAnimationFrame(redraw); });
+          [80, 180, 350, 700, 1100].forEach(delay => setTimeout(redraw, delay));
+        };
+        redrawMainTreeConnectors();
       } else if (screen === 'banquet') {
         renderBanquetTable();
       } else if (screen === 'affairs') {
@@ -2814,97 +2907,10 @@
       return false;
     }
 
-    function getDeathReminderSettings() {
-      return { enabled: true, time: '08:00' };
-    }
-
-    function renderDeathReminderSettings() {
-      const status = document.getElementById('deathReminderSettingStatus');
-      if (status) status.textContent = 'Thông báo ngày giỗ được cố định lúc 08:00 sáng, trước ngày giỗ 1 ngày. Website chỉ kiểm tra khi trang/app đang chạy; APK cần lịch cục bộ riêng để báo khi đã đóng ứng dụng.';
-      try { localStorage.setItem('hoLeVinhDeathReminderSettings', JSON.stringify({ enabled: true, time: '08:00' })); } catch (e) {}
-    }
-
-    function saveDeathReminderSettings() {
-      renderDeathReminderSettings();
-      requestDeathReminderPermission(false);
-    }
-
-    function isIOSDevice() {
-      return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    }
-
-    function isInstalledWebApp() {
-      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    }
-
-    function showDeathReminderPermissionPrompt() {
-      if (!('Notification' in window) || Notification.permission !== 'default') return;
-      let dismissed = false;
-      try { dismissed = sessionStorage.getItem('deathReminderPromptDismissed') === '1'; } catch (e) {}
-      if (dismissed) return;
-
-      const overlay = document.getElementById('deathReminderPermissionPrompt');
-      if (!overlay) return;
-      const message = document.getElementById('deathReminderPermissionMessage');
-      const allowButton = document.getElementById('deathReminderPermissionAllow');
-      if (isIOSDevice() && !isInstalledWebApp()) {
-        if (message) message.textContent = 'Trên iPhone, hãy thêm website gia phả vào Màn hình chính rồi mở bằng biểu tượng đó để bật thông báo.';
-        if (allowButton) {
-          allowButton.textContent = 'Đã hiểu';
-          allowButton.onclick = () => closeDeathReminderPermissionPrompt(true);
-        }
-      } else {
-        if (message) message.textContent = 'Cho phép website gửi nhắc nhở ngày giỗ của gia tộc trên thiết bị này.';
-        if (allowButton) {
-          allowButton.textContent = 'Cho phép thông báo';
-          allowButton.onclick = async () => {
-            const ok = await requestDeathReminderPermission(false);
-            closeDeathReminderPermissionPrompt(true);
-            if (ok) checkTomorrowDeathAnniversaries();
-          };
-        }
-      }
-      overlay.classList.remove('hidden');
-      overlay.setAttribute('aria-hidden', 'false');
-    }
-
-    function closeDeathReminderPermissionPrompt(dismissForSession = false) {
-      const overlay = document.getElementById('deathReminderPermissionPrompt');
-      if (overlay) {
-        overlay.classList.add('hidden');
-        overlay.setAttribute('aria-hidden', 'true');
-      }
-      if (dismissForSession) {
-        try { sessionStorage.setItem('deathReminderPromptDismissed', '1'); } catch (e) {}
-      }
-    }
-
-    async function requestDeathReminderPermission(showAlert = true) {
-      if (!('Notification' in window)) {
-        if (showAlert) alert('Trình duyệt này không hỗ trợ thông báo. Hãy thử Chrome trên Android.');
-        return false;
-      }
-      try {
-        const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-        const status = document.getElementById('deathReminderSettingStatus');
-        if (status) status.textContent = permission === 'granted'
-          ? 'Đã cấp quyền thông báo. Lưu ý: website chỉ kiểm tra giờ nhắc khi trang/app đang chạy.'
-          : 'Chưa được cấp quyền thông báo. Hãy cho phép thông báo trong cài đặt trình duyệt/điện thoại.';
-        if (showAlert) alert(permission === 'granted' ? 'Đã cho phép thông báo trên thiết bị.' : 'Bạn chưa cấp quyền thông báo.');
-        return permission === 'granted';
-      } catch (e) {
-        if (showAlert) alert('Không thể xin quyền thông báo. Hãy kiểm tra cài đặt trình duyệt.');
-        return false;
-      }
-    }
-
     function checkTomorrowDeathAnniversaries() {
-      // Website chỉ kiểm tra giờ nhắc khi trang/app đang chạy; không bảo đảm khi đã đóng.
-      const settings = getDeathReminderSettings();
+      // Browser notification can be delivered only when permission is granted and this page/app is running.
       const now = new Date();
-      const currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      if (currentTime !== settings.time) return;
+      if (now.getHours() !== 8) return;
       const dayKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
       try { if (localStorage.getItem('deathReminderSentAt') === dayKey) return; } catch(e) {}
       const sub = appState.notifyBranch || 'all';
@@ -2919,21 +2925,6 @@
         const dateText = String(item.date || '').match(/(\d{1,2}\s*[/.-]\s*\d{1,2})/);
         const normalized = dateText ? dateText[1].split(/[/.-]/).map(v=>String(parseInt(v.trim(),10)).padStart(2,'0')).join('/') : '';
         return inBranch && normalized === key;
-      });
-      // Ngày giỗ riêng của từng vợ/chồng được lưu cùng hồ sơ thành viên.
-      Object.entries(appState.branches || {}).forEach(([branchKey, branch]) => {
-        const people = branch ? [branch.root, ...(branch.nodes || [])] : [];
-        people.forEach(person => {
-          const spouses = Array.isArray(person?.spouses) ? person.spouses : (person?.spouse ? [{type:'Vợ',name:person.spouse,death:person.spouseDeath || '',deathCalendar:person.spouseDeathCalendar || 'AL'}] : []);
-          spouses.forEach(spouse => {
-            const dateText = String(spouse.death || '').match(/(\d{1,2}\s*[/.-]\s*\d{1,2})/);
-            const normalized = dateText ? dateText[1].split(/[/.-]/).map(v=>String(parseInt(v.trim(),10)).padStart(2,'0')).join('/') : '';
-            const key = spouse.deathCalendar === 'DL' ? solarKey : lunarKey;
-            if (spouse.name && normalized && normalized === key && (sub === 'all' || branchKey === sub)) {
-              matches.push({title:`Ngày giỗ ${spouse.type || 'vợ/chồng'} ${spouse.name} (thành viên ${person.name})`,date:spouse.death,calendar:spouse.deathCalendar || 'AL'});
-            }
-          });
-        });
       });
       if (matches.length > 0) {
         const msg = matches.map(m => `${m.title} (${m.date} ${m.calendar || 'AL'})`).join('\n');
@@ -3176,11 +3167,13 @@
               isDeceased,
               deathAnniversary: isDeceased ? (node.death || '') : '',
               id: node.id,
-              life: node.birthYear ? `Sinh năm ${node.birthYear}` : (node.life || 'Đang cập nhật'),
+              life: node.birthYear ? `Sinh năm: ${node.birthYear}` : (node.life || 'Đang cập nhật'),
               death: isDeceased ? (node.death || '') : '',
               phone: node.phone || node.phoneNumber || '',
+              position: node.position || node.role || '',
               spouse: node.spouse || '',
               spouseBirthYear: node.spouseBirthYear || '',
+              spouses: Array.isArray(node.spouses) && node.spouses.length ? node.spouses : (node.spouse ? [{type:'Vợ', name:node.spouse, birthYear:node.spouseBirthYear || '', address:node.spouseAddress || '', death:node.spouseDeath || '', deathCalendar:node.spouseDeathCalendar || 'AL'}] : []),
               address: node.address || '',
               note: node.note || ''
             });
@@ -3209,8 +3202,8 @@
             const memberInfo = encodeURIComponent(JSON.stringify({
               id: r.id, branchKey: r.branchKey, branch: r.branchTitle, name: r.name,
               gen: r.gen, life: r.life, isDeceased: r.isDeceased, death: r.death, deathCalendar: r.deathCalendar || 'AL',
-              phone: r.phone, spouse: r.spouse, spouseBirthYear: r.spouseBirthYear,
-              address: r.address, note: r.note
+              phone: r.phone, position: r.position || r.role || '', spouse: r.spouse, spouseBirthYear: r.spouseBirthYear,
+              address: r.address, note: r.note, fatherName: r.fatherName || ''
             }));
             return `<button onclick="closeSearchAndShowMember('${memberInfo}')" class="w-full text-left px-4 py-2.5 hover:bg-[#faf3e3] border-b border-cream-border last:border-none flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -3601,16 +3594,16 @@
           name: node.name,
           gen: node.gen,
           life: node.birthYear ? `Sinh năm: ${node.birthYear}` : (node.life || 'Đang cập nhật'),
-          fatherName: father ? father.name : '',
-          position: node.position || node.role || '',
-          spouses: Array.isArray(node.spouses) ? node.spouses : (node.spouse ? [{type:'Vợ',name:node.spouse,birthYear:node.spouseBirthYear || '',address:node.spouseAddress || '',death:node.spouseDeath || '',deathCalendar:node.spouseDeathCalendar || 'AL'}] : []),
           isDeceased,
           death: isDeceased ? (node.death || '') : '',
           deathCalendar: node.deathCalendar || 'AL',
-          note: node.note || (father ? `Con của ${father.name}` : 'Trưởng Chi'),
+          note: node.note || '',
+          fatherName: father ? father.name : '',
           phone: node.phone || node.phoneNumber || '',
+          position: node.position || node.role || '',
           spouse: node.spouse || '',
           spouseBirthYear: node.spouseBirthYear || '',
+          spouses: Array.isArray(node.spouses) && node.spouses.length ? node.spouses : (node.spouse ? [{type:'Vợ', name:node.spouse, birthYear:node.spouseBirthYear || '', address:node.spouseAddress || '', death:node.spouseDeath || '', deathCalendar:node.spouseDeathCalendar || 'AL'}] : []),
           address: node.address || ''
         }));
 
@@ -3675,8 +3668,33 @@
           focusTreeNodeInViewport(focusNodeId);
           drawTreeConnectors(branchKey);
         }
-        // Vẽ lại gạch nối sau khi CSS/font/transform ổn định để không bị mất nét
-        setTimeout(() => drawTreeConnectors(branchKey), 60);
+        // Vẽ lại nhiều nhịp vì Android WebView thường hoàn tất layout/font trễ
+        // sau khi chuyển từ cây chính vào chi hoặc quay lại từ chi.
+        [0, 60, 180, 350, 700, 1100].forEach(delay => {
+          setTimeout(() => {
+            if (currentBranchKey === branchKey && document.getElementById('screen-branch')?.classList.contains('active')) {
+              drawTreeConnectors(branchKey);
+            }
+          }, delay);
+        });
+      });
+    }
+
+    if (!window.__branchTreeConnectorEventsBound) {
+      window.__branchTreeConnectorEventsBound = true;
+      const redrawVisibleBranchTree = () => {
+        if (currentBranchKey && document.getElementById('screen-branch')?.classList.contains('active')) {
+          [0, 100, 300].forEach(delay => setTimeout(() => drawTreeConnectors(currentBranchKey), delay));
+        }
+        if (document.getElementById('screen-tree')?.classList.contains('active')) {
+          const c = document.getElementById('treeBranchConnector');
+          if (c) window.dispatchEvent(new Event('resize'));
+        }
+      };
+      window.addEventListener('resize', redrawVisibleBranchTree);
+      window.addEventListener('orientationchange', redrawVisibleBranchTree);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) redrawVisibleBranchTree();
       });
     }
 
@@ -3707,28 +3725,48 @@
       });
 
       const paths = [];
+      // Dùng tọa độ hiển thị thực tế so với canvas; offsetLeft có thể sai trong Android WebView
+      // khi cây được phóng to/thu nhỏ hoặc khi vào chi rồi quay lại.
+      const rootRect = rootEl.getBoundingClientRect();
+      // rect lấy từ getBoundingClientRect() đã bị nhân theo CSS transform khi phóng to/thu nhỏ cây.
+      // SVG lại dùng tọa độ nội bộ chưa transform, vì vậy phải quy đổi ngược theo tỉ lệ thực tế.
+      const layoutWidth = rootEl.offsetWidth || rootRect.width || 1;
+      const layoutHeight = rootEl.offsetHeight || rootRect.height || 1;
+      const scaleX = rootRect.width > 0 ? rootRect.width / layoutWidth : 1;
+      const scaleY = rootRect.height > 0 ? rootRect.height / layoutHeight : 1;
+      const safeScaleX = Number.isFinite(scaleX) && scaleX > 0 ? scaleX : 1;
+      const safeScaleY = Number.isFinite(scaleY) && scaleY > 0 ? scaleY : 1;
+      const positionWithinRoot = (el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          left: (r.left - rootRect.left) / safeScaleX,
+          top: (r.top - rootRect.top) / safeScaleY,
+          width: r.width / safeScaleX,
+          height: r.height / safeScaleY
+        };
+      };
       allNodes.forEach(parent => {
         const kids = (branch.nodes || []).filter(n => n.fatherId === parent.id);
         const pBtn = elMap.get(parent.id);
         if (!pBtn || kids.length === 0) return;
 
-        const pPos = getOffsetWithinRoot(pBtn, rootEl);
-        const px = pPos.left + pBtn.offsetWidth / 2;
-        const py = pPos.top + pBtn.offsetHeight;
+        const pPos = positionWithinRoot(pBtn);
+        const px = pPos.left + pPos.width / 2;
+        const py = pPos.top + pPos.height;
 
         const kidPoints = kids
           .map(k => elMap.get(k.id))
           .filter(Boolean)
           .map(kBtn => {
-            const kPos = getOffsetWithinRoot(kBtn, rootEl);
+            const kPos = positionWithinRoot(kBtn);
             const kWrap = kBtn.closest('[data-node-id]');
             const badge = kWrap ? kWrap.querySelector('.gen-badge') : null;
-            const badgeBottom = badge
-              ? (getOffsetWithinRoot(badge, rootEl).top + badge.offsetHeight)
+            const badgeTop = badge
+              ? positionWithinRoot(badge).top
               : (kPos.top - 6);
             return {
-              x: kPos.left + kBtn.offsetWidth / 2,
-              y: badgeBottom
+              x: kPos.left + kPos.width / 2,
+              y: badgeTop
             };
           });
 
@@ -3750,6 +3788,7 @@
       const width = rootEl.scrollWidth || rootEl.offsetWidth || 340;
       const height = rootEl.scrollHeight || rootEl.offsetHeight || 400;
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svg.setAttribute('preserveAspectRatio', 'none');
       svg.setAttribute('width', width);
       svg.setAttribute('height', height);
       svg.style.width = `${width}px`;
@@ -3780,8 +3819,6 @@
     renderFamilyContactSettings();
     syncAdminView();
     navigateTo('home');
-    renderDeathReminderSettings();
-    setTimeout(showDeathReminderPermissionPrompt, 900);
     checkTomorrowDeathAnniversaries();
     setInterval(checkTomorrowDeathAnniversaries, 60 * 1000);
   </script>
@@ -3912,7 +3949,7 @@
           return docRef.set({
             updatedAt: Date.now(),
             state: appState
-          }, { merge: true }).then(() => {
+          }).then(() => {
             const nowStr = new Date().toLocaleTimeString('vi-VN');
             setSyncStatus(`Trạng thái đồng bộ: Đã cập nhật lúc ${nowStr}`);
             if (typeof openModal === 'function') {
@@ -3943,7 +3980,7 @@
           docRef.set({
             updatedAt: Date.now(),
             state: appState
-          }, { merge: true }).then(() => {
+          }).then(() => {
             setSyncStatus(`Trạng thái đồng bộ: Đã lưu (${new Date().toLocaleTimeString('vi-VN')})`);
           }).catch((err) => {
             console.error('[Firestore Sync] Ghi lỗi:', err);
@@ -3963,7 +4000,7 @@
           docRef.set({
             updatedAt: Date.now(),
             state: appState
-          }, { merge: true }).then(() => {
+          }).then(() => {
             setSyncStatus(`Trạng thái đồng bộ: Đã lưu (${new Date().toLocaleTimeString('vi-VN')})`);
           }).catch((err) => {
             console.error('[Firestore Sync] Ghi lỗi:', err);
@@ -3978,7 +4015,7 @@
               return;
             }
             setSyncStatus('Trạng thái đồng bộ: Đang khởi tạo...');
-            docRef.set({ updatedAt: Date.now(), state: appState }, { merge: true }).then(() => {
+            docRef.set({ updatedAt: Date.now(), state: appState }).then(() => {
               setSyncStatus('Trạng thái đồng bộ: Đã khởi tạo trên mây');
             }).catch((err) => {
               console.error('[Firestore Sync] Khởi tạo lỗi:', err);
@@ -4034,20 +4071,9 @@
     // Việc này KHÔNG tự tạo lịch báo giỗ khi trình duyệt đã đóng.
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./service-worker.js')
           .then(function (registration) {
             console.log('[Offline] Service Worker đã đăng ký:', registration.scope);
-            // Chủ động kiểm tra bản mới để web app thêm vào Màn hình chính cập nhật sớm hơn.
-            registration.update().catch(function () {});
-            registration.addEventListener('updatefound', function () {
-              const worker = registration.installing;
-              if (!worker) return;
-              worker.addEventListener('statechange', function () {
-                if (worker.state === 'activated' && navigator.serviceWorker.controller) {
-                  window.location.reload();
-                }
-              });
-            });
           })
           .catch(function (error) {
             console.error('[Offline] Không đăng ký được Service Worker:', error);
@@ -4056,30 +4082,78 @@
     }
   </script>
 
-  <div id="deathReminderPermissionPrompt" class="hidden fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-5" role="dialog" aria-modal="true" aria-labelledby="deathReminderPermissionTitle" aria-hidden="true">
-    <div class="w-full max-w-sm rounded-2xl border-2 border-gold bg-[#fffdf8] p-5 shadow-2xl">
-      <div class="text-center text-3xl mb-2">🔔</div>
-      <h2 id="deathReminderPermissionTitle" class="font-serif text-lg font-bold text-crimson text-center">Bật thông báo ngày giỗ</h2>
-      <p id="deathReminderPermissionMessage" class="mt-3 text-sm leading-relaxed text-[#5f4a36] text-center">Cho phép website gửi nhắc nhở ngày giỗ của gia tộc trên thiết bị này.</p>
+  <!-- Hộp thoại xin quyền thông báo ngày giỗ cho bản APK -->
+  <div id="apkDeathPermissionPrompt" class="hidden fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-5" role="dialog" aria-modal="true" aria-labelledby="apkDeathPermissionTitle">
+    <div class="w-full max-w-sm rounded-2xl border-2 border-[#d4a138] bg-[#fffdf8] p-5 shadow-2xl">
+      <div class="mb-2 text-center text-3xl">🔔</div>
+      <h2 id="apkDeathPermissionTitle" class="text-center text-lg font-bold text-[#6b0b0e]">Bật thông báo ngày giỗ</h2>
+      <p id="apkDeathPermissionMessage" class="mt-3 text-center text-sm leading-relaxed text-[#5f4a36]">Cho phép ứng dụng gửi nhắc nhở ngày giỗ của gia tộc trên thiết bị này.</p>
       <div class="mt-5 grid grid-cols-2 gap-3">
-        <button type="button" onclick="closeDeathReminderPermissionPrompt(true)" class="rounded-xl border border-[#d8c7a8] bg-white px-3 py-3 text-sm font-semibold text-[#5f4a36]">Để sau</button>
-        <button id="deathReminderPermissionAllow" type="button" class="rounded-xl crimson-gradient px-3 py-3 text-sm font-bold text-gold-light">Cho phép thông báo</button>
+        <button type="button" onclick="closeApkDeathPermissionPrompt()" class="rounded-xl border border-[#d8c7a8] bg-white px-3 py-3 text-sm font-semibold text-[#5f4a36]">Để sau</button>
+        <button id="apkDeathPermissionAllow" type="button" onclick="requestApkDeathPermission()" class="rounded-xl bg-[#6b0b0e] px-3 py-3 text-sm font-bold text-[#efd080]">Cho phép thông báo</button>
       </div>
     </div>
   </div>
-
   <script>
-    // Hiện hộp thoại nhắc bật thông báo sau khi giao diện đã tải xong.
-    // Trên iPhone chưa thêm vào Màn hình chính, chỉ hướng dẫn cách cài web app;
-    // trong web app đã cài, nút sẽ gọi yêu cầu cấp quyền của iOS.
-    window.addEventListener('load', function () {
-      window.setTimeout(function () {
-        if (typeof showDeathReminderPermissionPrompt === 'function') {
-          showDeathReminderPermissionPrompt();
+    (function () {
+      const promptId = 'apkDeathPermissionPrompt';
+      window.closeApkDeathPermissionPrompt = function () {
+        const el = document.getElementById(promptId);
+        if (el) el.classList.add('hidden');
+        try { localStorage.setItem('apkDeathPermissionPromptDismissed', '1'); } catch (e) {}
+      };
+      window.onNativeNotificationPermissionResult = function (granted) {
+        const message = document.getElementById('apkDeathPermissionMessage');
+        const button = document.getElementById('apkDeathPermissionAllow');
+        if (granted) {
+          if (message) message.textContent = 'Đã cấp quyền thông báo cho ứng dụng. Lưu ý: cần có lịch nhắc riêng để thông báo tự chạy khi ứng dụng đóng.';
+          if (button) button.textContent = 'Đã cho phép';
+          try { localStorage.setItem('apkDeathPermissionGranted', '1'); } catch (e) {}
+        } else {
+          if (message) message.textContent = 'Bạn chưa cấp quyền thông báo. Hãy chọn Cho phép trong hộp thoại Android hoặc bật quyền trong Cài đặt.';
+          if (button) button.textContent = 'Thử lại';
         }
-      }, 500);
-    });
+      };
+      window.requestApkDeathPermission = async function () {
+        const message = document.getElementById('apkDeathPermissionMessage');
+        const button = document.getElementById('apkDeathPermissionAllow');
+        try {
+          // APK Android: gọi cầu nối native để Android hiện hộp thoại quyền hệ thống.
+          if (window.AndroidNotificationPermission && typeof window.AndroidNotificationPermission.requestNotificationPermission === 'function') {
+            if (message) message.textContent = 'Đang mở hộp thoại xin quyền thông báo của Android…';
+            if (button) button.disabled = true;
+            window.AndroidNotificationPermission.requestNotificationPermission();
+            setTimeout(function () { if (button) button.disabled = false; }, 1200);
+            return;
+          }
+          // Website/PWA trên iOS hoặc trình duyệt hỗ trợ Web Notifications.
+          if (!('Notification' in window) || typeof Notification.requestPermission !== 'function') {
+            if (message) message.textContent = 'Trên iPhone, hãy thêm website vào Màn hình chính và mở từ biểu tượng đó để bật thông báo nếu iOS hỗ trợ.';
+            return;
+          }
+          const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+          window.onNativeNotificationPermissionResult(permission === 'granted');
+        } catch (e) {
+          if (message) message.textContent = 'Không thể xin quyền thông báo. Hãy kiểm tra quyền thông báo trong Cài đặt của thiết bị.';
+          if (button) button.disabled = false;
+        }
+      };
+      window.addEventListener('load', function () {
+        let dismissed = false, granted = false;
+        try {
+          dismissed = localStorage.getItem('apkDeathPermissionPromptDismissed') === '1';
+          granted = localStorage.getItem('apkDeathPermissionGranted') === '1';
+        } catch (e) {}
+        if (!dismissed && !granted) {
+          setTimeout(function () {
+            const el = document.getElementById(promptId);
+            if (el) el.classList.remove('hidden');
+          }, 900);
+        }
+      });
+    })();
   </script>
+
 
 </body>
 </html>
