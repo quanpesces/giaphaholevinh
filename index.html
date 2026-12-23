@@ -4043,5 +4043,18 @@
     </div>
   </div>
 
+  <script>
+    // Hiện hộp thoại nhắc bật thông báo sau khi giao diện đã tải xong.
+    // Trên iPhone chưa thêm vào Màn hình chính, chỉ hướng dẫn cách cài web app;
+    // trong web app đã cài, nút sẽ gọi yêu cầu cấp quyền của iOS.
+    window.addEventListener('load', function () {
+      window.setTimeout(function () {
+        if (typeof showDeathReminderPermissionPrompt === 'function') {
+          showDeathReminderPermissionPrompt();
+        }
+      }, 500);
+    });
+  </script>
+
 </body>
 </html>
