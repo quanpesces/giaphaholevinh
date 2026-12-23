@@ -2909,6 +2909,21 @@
         const normalized = dateText ? dateText[1].split(/[/.-]/).map(v=>String(parseInt(v.trim(),10)).padStart(2,'0')).join('/') : '';
         return inBranch && normalized === key;
       });
+      // Ngày giỗ riêng của từng vợ/chồng được lưu cùng hồ sơ thành viên.
+      Object.entries(appState.branches || {}).forEach(([branchKey, branch]) => {
+        const people = branch ? [branch.root, ...(branch.nodes || [])] : [];
+        people.forEach(person => {
+          const spouses = Array.isArray(person?.spouses) ? person.spouses : (person?.spouse ? [{type:'Vợ',name:person.spouse,death:person.spouseDeath || '',deathCalendar:person.spouseDeathCalendar || 'AL'}] : []);
+          spouses.forEach(spouse => {
+            const dateText = String(spouse.death || '').match(/(\d{1,2}\s*[/.-]\s*\d{1,2})/);
+            const normalized = dateText ? dateText[1].split(/[/.-]/).map(v=>String(parseInt(v.trim(),10)).padStart(2,'0')).join('/') : '';
+            const key = spouse.deathCalendar === 'DL' ? solarKey : lunarKey;
+            if (spouse.name && normalized && normalized === key && (sub === 'all' || branchKey === sub)) {
+              matches.push({title:`Ngày giỗ ${spouse.type || 'vợ/chồng'} ${spouse.name} (thành viên ${person.name})`,date:spouse.death,calendar:spouse.deathCalendar || 'AL'});
+            }
+          });
+        });
+      });
       if (matches.length > 0) {
         const msg = matches.map(m => `${m.title} (${m.date} ${m.calendar || 'AL'})`).join('\n');
         if (sendPushNotification('🕯️ Nhắc ngày giỗ ngày mai - Họ Lê Vinh', msg)) {
