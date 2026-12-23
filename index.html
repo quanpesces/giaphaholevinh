@@ -905,7 +905,6 @@
               <label class="block text-[12px] font-semibold text-[#6d5947]">Giờ nhắc mỗi ngày
                 <input id="deathReminderTimeSetting" type="time" value="08:00" class="mt-1 w-full p-2.5 border border-gold/70 rounded-lg bg-[#faf6ee] text-[14px]" onchange="saveDeathReminderSettings()">
               </label>
-              <button type="button" onclick="requestDeathReminderPermission()" class="w-full py-2.5 rounded-xl crimson-gradient text-gold-light font-bold text-[13px]">Cho phép thông báo trên thiết bị</button>
               <p id="deathReminderSettingStatus" class="text-[11px] leading-relaxed text-[#6d5947]">Thông báo website chỉ kiểm tra khi trang/app đang chạy. Khi đã đóng website hoặc thiết bị mất mạng, website không thể bảo đảm tự báo đúng giờ; APK Android cần lịch thông báo cục bộ riêng.</p>
             </div>
             <button onclick="openEditAnnouncementsModal()"
@@ -2833,6 +2832,57 @@
       if (settings.enabled) requestDeathReminderPermission(false);
     }
 
+    function isIOSDevice() {
+      return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function isInstalledWebApp() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function showDeathReminderPermissionPrompt() {
+      if (!('Notification' in window) || Notification.permission !== 'default') return;
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem('deathReminderPromptDismissed') === '1'; } catch (e) {}
+      if (dismissed) return;
+
+      const overlay = document.getElementById('deathReminderPermissionPrompt');
+      if (!overlay) return;
+      const message = document.getElementById('deathReminderPermissionMessage');
+      const allowButton = document.getElementById('deathReminderPermissionAllow');
+      if (isIOSDevice() && !isInstalledWebApp()) {
+        if (message) message.textContent = 'Trên iPhone, hãy thêm website gia phả vào Màn hình chính rồi mở bằng biểu tượng đó để bật thông báo.';
+        if (allowButton) {
+          allowButton.textContent = 'Đã hiểu';
+          allowButton.onclick = () => closeDeathReminderPermissionPrompt(true);
+        }
+      } else {
+        if (message) message.textContent = 'Cho phép website gửi nhắc nhở ngày giỗ của gia tộc trên thiết bị này.';
+        if (allowButton) {
+          allowButton.textContent = 'Cho phép thông báo';
+          allowButton.onclick = async () => {
+            const ok = await requestDeathReminderPermission(false);
+            closeDeathReminderPermissionPrompt(true);
+            if (ok) checkTomorrowDeathAnniversaries();
+          };
+        }
+      }
+      overlay.classList.remove('hidden');
+      overlay.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeDeathReminderPermissionPrompt(dismissForSession = false) {
+      const overlay = document.getElementById('deathReminderPermissionPrompt');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.setAttribute('aria-hidden', 'true');
+      }
+      if (dismissForSession) {
+        try { sessionStorage.setItem('deathReminderPromptDismissed', '1'); } catch (e) {}
+      }
+    }
+
     async function requestDeathReminderPermission(showAlert = true) {
       if (!('Notification' in window)) {
         if (showAlert) alert('Trình duyệt này không hỗ trợ thông báo. Hãy thử Chrome trên Android.');
@@ -3717,6 +3767,7 @@
     syncAdminView();
     navigateTo('home');
     renderDeathReminderSettings();
+    setTimeout(showDeathReminderPermissionPrompt, 900);
     checkTomorrowDeathAnniversaries();
     setInterval(checkTomorrowDeathAnniversaries, 60 * 1000);
   </script>
@@ -3979,6 +4030,18 @@
       });
     }
   </script>
+
+  <div id="deathReminderPermissionPrompt" class="hidden fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 p-5" role="dialog" aria-modal="true" aria-labelledby="deathReminderPermissionTitle" aria-hidden="true">
+    <div class="w-full max-w-sm rounded-2xl border-2 border-gold bg-[#fffdf8] p-5 shadow-2xl">
+      <div class="text-center text-3xl mb-2">🔔</div>
+      <h2 id="deathReminderPermissionTitle" class="font-serif text-lg font-bold text-crimson text-center">Bật thông báo ngày giỗ</h2>
+      <p id="deathReminderPermissionMessage" class="mt-3 text-sm leading-relaxed text-[#5f4a36] text-center">Cho phép website gửi nhắc nhở ngày giỗ của gia tộc trên thiết bị này.</p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button type="button" onclick="closeDeathReminderPermissionPrompt(true)" class="rounded-xl border border-[#d8c7a8] bg-white px-3 py-3 text-sm font-semibold text-[#5f4a36]">Để sau</button>
+        <button id="deathReminderPermissionAllow" type="button" class="rounded-xl crimson-gradient px-3 py-3 text-sm font-bold text-gold-light">Cho phép thông báo</button>
+      </div>
+    </div>
+  </div>
 
 </body>
 </html>
