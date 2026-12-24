@@ -988,6 +988,10 @@
                 </button>
               </div>
 
+              <button id="firebaseChangePasswordBtn" type="button" onclick="openFirebasePasswordChangeModal()"
+                class="hidden w-full py-2.5 rounded-xl bg-[#faf0dc] border border-gold/70 text-[#5c3518] font-bold text-[13px] active:scale-[0.98] transition">
+                🔑 Đổi mật khẩu tài khoản Firebase
+              </button>
               <button id="firebaseLogoutBtn" type="button" onclick="signOutFirebase()"
                 class="hidden w-full py-2.5 rounded-xl bg-[#fbecec] border border-red-200 text-red-700 font-bold text-[13px] active:scale-[0.98] transition">
                 Đăng xuất Firebase
@@ -3911,6 +3915,7 @@
         const authUserText = document.getElementById('firebaseAuthUserText');
         const authForm = document.getElementById('firebaseAuthForm');
         const authLogoutBtn = document.getElementById('firebaseLogoutBtn');
+        const authChangePasswordBtn = document.getElementById('firebaseChangePasswordBtn');
         const authLoginBtn = document.getElementById('firebaseLoginBtn');
         const setSyncStatus = (text) => {
           if (statusEl) statusEl.textContent = text;
@@ -3924,13 +3929,73 @@
             authUserText.textContent = `Tài khoản: ${user.email || user.uid}`;
             authForm.classList.add('hidden');
             authLogoutBtn.classList.remove('hidden');
+            if (authChangePasswordBtn) authChangePasswordBtn.classList.remove('hidden');
           } else {
             authBadge.textContent = 'Chưa đăng nhập';
             authBadge.className = 'text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#f3ead8] text-[#5c4632]';
             authUserText.textContent = 'Đăng nhập để xác thực quyền ghi dữ liệu lên mây.';
             authForm.classList.remove('hidden');
             authLogoutBtn.classList.add('hidden');
+            if (authChangePasswordBtn) authChangePasswordBtn.classList.add('hidden');
           }
+        };
+
+        window.openFirebasePasswordChangeModal = function () {
+          const user = auth && auth.currentUser;
+          if (!user) {
+            if (typeof openModal === 'function') openModal('Chưa đăng nhập', '<p>Vui lòng đăng nhập tài khoản Firebase trước khi đổi mật khẩu.</p>');
+            return;
+          }
+          if (!user.email || !(user.providerData || []).some(p => p.providerId === 'password')) {
+            if (typeof openModal === 'function') openModal('Không hỗ trợ đổi trực tiếp', '<p>Tài khoản này không dùng phương thức email/mật khẩu. Hãy đổi mật khẩu bằng nhà cung cấp đăng nhập của tài khoản.</p>');
+            return;
+          }
+          openModal('Đổi mật khẩu tài khoản Firebase', `<div class="space-y-2.5 text-[12.5px]">
+            <p class="text-[11.5px] text-[#6d5947]">Tài khoản: <strong>${escapeAlbumText(user.email)}</strong></p>
+            <input id="firebaseOldPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu Firebase hiện tại" style="font-size:16px" class="w-full box-border p-3 border border-gold/70 rounded-lg bg-white" />
+            <input id="firebaseNewPassword" type="password" autocomplete="new-password" placeholder="Mật khẩu Firebase mới (ít nhất 6 ký tự)" style="font-size:16px" class="w-full box-border p-3 border border-gold/70 rounded-lg bg-white" />
+            <input id="firebaseConfirmPassword" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" style="font-size:16px" class="w-full box-border p-3 border border-gold/70 rounded-lg bg-white" onkeydown="if(event.key==='Enter') saveFirebasePasswordChange()" />
+            <p class="text-[10.5px] text-[#6d5947]">Bạn cần nhập đúng mật khẩu hiện tại để xác minh. Mật khẩu mới sẽ được cập nhật trên Firebase Authentication.</p>
+            <button type="button" onclick="saveFirebasePasswordChange()" class="w-full gold-gradient text-[#3b1e03] font-bold py-3 rounded-lg shadow">Xác minh và đổi mật khẩu</button>
+          </div>`);
+        };
+
+        window.saveFirebasePasswordChange = function () {
+          const user = auth && auth.currentUser;
+          const oldPassword = (document.getElementById('firebaseOldPassword') || {}).value || '';
+          const newPassword = (document.getElementById('firebaseNewPassword') || {}).value || '';
+          const confirmPassword = (document.getElementById('firebaseConfirmPassword') || {}).value || '';
+          const showError = (title, message) => { if (typeof openModal === 'function') openModal(title, `<p>${message}</p>`); };
+          if (!user || !user.email) { showError('Chưa đăng nhập', 'Phiên Firebase đã hết hạn. Vui lòng đăng nhập lại.'); return; }
+          if (!oldPassword || !newPassword || !confirmPassword) { showError('Thiếu thông tin', 'Vui lòng nhập đầy đủ ba ô mật khẩu.'); return; }
+          if (newPassword.length < 6) { showError('Mật khẩu chưa hợp lệ', 'Mật khẩu mới phải có ít nhất 6 ký tự.'); return; }
+          if (newPassword !== confirmPassword) { showError('Mật khẩu không khớp', 'Hai lần nhập mật khẩu mới không giống nhau.'); return; }
+          if (oldPassword === newPassword) { showError('Mật khẩu chưa đổi', 'Mật khẩu mới phải khác mật khẩu hiện tại.'); return; }
+          const submit = document.querySelector('#modalBody button[onclick="saveFirebasePasswordChange()"]');
+          if (submit) { submit.disabled = true; submit.textContent = 'Đang xác minh và cập nhật...'; }
+          const credential = firebase.auth.EmailAuthProvider.credential(user.email, oldPassword);
+          user.reauthenticateWithCredential(credential)
+            .then(() => user.updatePassword(newPassword))
+            .then(() => {
+              if (typeof closeModal === 'function') closeModal();
+              if (typeof openModal === 'function') openModal('Đổi mật khẩu thành công', '<p>Mật khẩu tài khoản Firebase đã được cập nhật.</p><p class="mt-1 text-[11.5px] text-[#6d5947]">Hãy sử dụng mật khẩu mới cho lần đăng nhập Firebase tiếp theo.</p>');
+            })
+            .catch((err) => {
+              console.error('[Firebase Auth] Đổi mật khẩu lỗi:', err);
+              const messages = {
+                'auth/wrong-password': 'Mật khẩu hiện tại không đúng.',
+                'auth/invalid-credential': 'Mật khẩu hiện tại không đúng hoặc thông tin xác minh không hợp lệ.',
+                'auth/weak-password': 'Mật khẩu mới chưa đủ mạnh hoặc chưa đạt yêu cầu tối thiểu.',
+                'auth/requires-recent-login': 'Phiên đăng nhập đã cũ. Hãy đăng xuất, đăng nhập lại rồi thử đổi mật khẩu.',
+                'auth/too-many-requests': 'Có quá nhiều lần thử. Vui lòng đợi rồi thử lại.',
+                'auth/network-request-failed': 'Không có kết nối mạng. Hãy kiểm tra mạng và thử lại.'
+              };
+              showError('Không đổi được mật khẩu', messages[err && err.code] || 'Firebase không thể đổi mật khẩu lúc này. Vui lòng kiểm tra thông tin và thử lại.');
+            })
+            .finally(() => {
+              const btn = document.querySelector('#modalBody button[onclick="saveFirebasePasswordChange()"]');
+              if (btn) { btn.disabled = false; btn.textContent = 'Xác minh và đổi mật khẩu'; }
+            });
         };
 
         window.signInFirebase = function () {
