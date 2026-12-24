@@ -830,11 +830,17 @@
             <div id="branchTabsContainer" class="flex items-center gap-1 flex-wrap"></div>
           </div>
 
-          <div id="branchAdminAddBar" class="hidden flex items-center justify-between gap-2 mb-2 px-2.5 py-1.5 rounded-xl bg-[#faf0d9] border border-gold/70">
-            <span id="branchAdminLabel" class="text-[11px] font-bold text-crimson">Quản trị Chi</span>
-            <button type="button" onclick="openEditTreeModal()" class="gold-gradient text-[#3b1e03] font-bold text-[11px] px-2.5 py-1 rounded-lg shadow-sm active:scale-95">
-              + Thêm đinh vào chi này
+          <div id="branchAdminAddBar" class="hidden flex flex-col gap-2 mb-2 px-2.5 py-2 rounded-xl bg-[#faf0d9] border border-gold/70">
+            <div class="flex items-center justify-between gap-2">
+              <span id="branchAdminLabel" class="text-[11px] font-bold text-crimson">Quản trị Chi</span>
+              <button type="button" onclick="openEditTreeModal()" class="gold-gradient text-[#3b1e03] font-bold text-[11px] px-2.5 py-1 rounded-lg shadow-sm active:scale-95">
+                + Thêm đinh vào chi này
+              </button>
+            </div>
+            <button id="branchAdminSyncFirestoreBtn" type="button" onclick="syncFirestoreNow()" class="w-full bg-[#176b45] border border-[#0f5636] text-white font-bold text-[12px] px-3 py-2 rounded-lg shadow-sm active:scale-95">
+              ☁️ Cập nhật / Đồng bộ dữ liệu
             </button>
+            <p id="branchFirestoreSyncStatus" class="text-center text-[10.5px] text-[#5c4632]" aria-live="polite"></p>
           </div>
 
           <div class="bg-cream-card border border-cream-border rounded-2xl p-3 shadow-sm">
@@ -3925,6 +3931,8 @@
           if (statusEl) statusEl.textContent = text;
           const treeStatus = document.getElementById('treeFirestoreSyncStatus');
           if (treeStatus) treeStatus.textContent = text;
+          const branchStatus = document.getElementById('branchFirestoreSyncStatus');
+          if (branchStatus) branchStatus.textContent = text;
         };
 
         const renderAuthUI = (user) => {
