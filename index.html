@@ -135,6 +135,16 @@
       font-size: 16px !important;
     }
 
+    /* Trên điện thoại, giữ cỡ chữ ô nhập từ 16px để Safari/WebView không tự phóng to khi sửa thông tin. */
+    @media (max-width: 519px) {
+      input,
+      select,
+      textarea,
+      [contenteditable="true"] {
+        font-size: 16px !important;
+      }
+    }
+
     /* Hiệu ứng chuyển màn hình */
     .screen {
       display: none;
@@ -3497,17 +3507,16 @@
 
       if (!viewport || !rootEl) return;
 
+      // Đo theo kích thước layout gốc, tránh lệch ra mép khi WebView áp dụng scale.
       requestAnimationFrame(() => {
-        const vRect = viewport.getBoundingClientRect();
-        const rRect = rootEl.getBoundingClientRect();
-        if (!vRect.width || !rRect.width) return;
+        const viewportWidth = viewport.clientWidth;
+        const rootWidth = rootEl.offsetWidth;
+        const rootTop = rootEl.offsetTop || 0;
+        const rootLeft = rootEl.offsetLeft || 0;
+        if (!viewportWidth || !rootWidth) return;
 
-        const currentCenterX = rRect.left + rRect.width / 2;
-        const targetCenterX = vRect.left + vRect.width / 2;
-        const targetTopY = vRect.top + 16;
-
-        treePanX += (targetCenterX - currentCenterX);
-        treePanY += (targetTopY - rRect.top);
+        treePanX = Math.max(0, (viewportWidth - rootWidth * treeScale) / 2) - rootLeft * treeScale;
+        treePanY = 16 - rootTop * treeScale;
         applyTreeTransform();
 
         if (typeof drawTreeConnectors === 'function' && currentBranchKey) {
