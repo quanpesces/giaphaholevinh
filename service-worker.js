@@ -1,63 +1,89 @@
-/* HỌ LÊ VINH - cache website để có thể mở lại khi offline.
-   Không chứa khóa bí mật và không gửi/xóa dữ liệu Firebase. */
-const CACHE_VERSION = 'ho-le-vinh-cache-v2';
-const APP_SHELL = [
+const CACHE_NAME = 'ho-le-vinh-v4';
+const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './manifest.webmanifest'
+  './manifest.webmanifest',
+  './icon-ho-le-vinh.svg'
 ];
 
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_VERSION);
-    for (const url of APP_SHELL) {
-      try {
-        const response = await fetch(url, { cache: 'reload' });
-        if (response.ok) await cache.put(url, response);
-      } catch (_) {
-        // Nếu một mục chưa tồn tại, vẫn cài worker để tiếp tục cache runtime.
-      }
-    }
-    await self.skipWaiting();
-  })());
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE)).catch(() => {})
+  );
+  self.skipWaiting();
 });
 
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('ho-le-vinh-cache-') && key !== CACHE_VERSION)
-      .map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
 });
 
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith(
+    caches.match(event.request).then((cached) =>
+      cached ||
+      fetch(event.request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => cached)
+    )
+  );
+});
 
-  const url = new URL(request.url);
-  // Không can thiệp vào các yêu cầu ghi dữ liệu hoặc API Firebase.
-  // GET Firebase/CDN được thử mạng trước; nếu đã từng tải thành công thì dùng bản cache khi offline.
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_VERSION);
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Họ Lê Vinh - Nhắc ngày giỗ',
+    body: 'Có thông báo mới từ dòng họ.',
+    url: './',
+    tag: 'ho-le-vinh-notify'
+  };
+  if (event.data) {
     try {
-      const response = await fetch(request);
-      if (response && (response.ok || response.type === 'opaque')) {
-        try { await cache.put(request, response.clone()); } catch (_) {}
-      }
-      return response;
-    } catch (error) {
-      const cached = await cache.match(request, { ignoreSearch: false });
-      if (cached) return cached;
-
-      if (request.mode === 'navigate') {
-        const localIndex = await cache.match('./index.html') || await cache.match('./');
-        if (localIndex) return localIndex;
-      }
-      return new Response('Bạn đang offline và nội dung này chưa được lưu trên thiết bị. Hãy kết nối mạng rồi mở lại website một lần.', {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-      });
+      const parsed = event.data.json();
+      payload = Object.assign(payload, parsed);
+    } catch (e) {
+      payload.body = event.data.text() || payload.body;
     }
-  })());
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './icon-ho-le-vinh.svg',
+      badge: './icon-ho-le-vinh.svg',
+      tag: payload.tag || 'ho-le-vinh-notify',
+      renotify: true,
+      data: { url: payload.url || './' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).catch(() => {});
+          }
+          return;
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });

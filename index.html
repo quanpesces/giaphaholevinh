@@ -122,6 +122,19 @@
       background: linear-gradient(145deg, #7d1014 0%, #5b070a 60%, #440406 100%);
     }
 
+    /* Ngăn WebView/trình duyệt tự phóng to khi focus ô nhập */
+    #customModal input,
+    #customModal textarea,
+    #customModal select,
+    #screen-tree input,
+    #screen-tree textarea,
+    #screen-tree select,
+    #screen-branch input,
+    #screen-branch textarea,
+    #screen-branch select {
+      font-size: 16px !important;
+    }
+
     /* Hiệu ứng chuyển màn hình */
     .screen {
       display: none;
@@ -1971,7 +1984,7 @@
           <label class="block font-semibold text-crimson">Chọn tên Bố (tự động nối dây):</label>
           <select id="addTreeFather" class="w-full p-2 border border-gold/70 rounded-lg bg-white">${fatherOptions}</select>
           <input id="addTreeName" type="text" placeholder="Họ tên người con" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
-          <input id="addTreeBirth" type="text" inputmode="numeric" placeholder="Năm sinh (vd: 1990)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <input id="addTreeBirth" type="text" inputmode="text" placeholder="Ngày/tháng/năm sinh (vd: 15/08/1990)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <label class="block font-semibold text-crimson">Vợ hoặc chồng:</label>
           <div id="addTreeSpouses" class="space-y-2"></div>
           <button type="button" onclick="addSpouseRow('addTreeSpouses')" class="w-full border border-gold rounded-lg py-2 font-bold text-crimson">＋ Thêm vợ/chồng</button>
@@ -2032,7 +2045,7 @@
       container.innerHTML = rows.map((sp, i) => `<div class="spouse-row border border-gold/40 rounded-lg p-2 space-y-1.5" data-spouse-row>
         <div class="flex gap-2 items-center"><select data-spouse-type class="flex-1 p-2 border border-gold/70 rounded-lg bg-white"><option value="Vợ" ${sp.type === 'Vợ' ? 'selected' : ''}>Vợ</option><option value="Chồng" ${sp.type === 'Chồng' ? 'selected' : ''}>Chồng</option></select><span class="text-xs text-[#6b4b2b]">${i + 1}</span>${i ? '<button type="button" onclick="this.parentElement.parentElement.remove()" class="px-3 py-1 rounded bg-red-50 text-red-700">−</button>' : ''}</div>
         <input data-spouse-name class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Họ tên ${sp.type || 'vợ/chồng'}" value="${String(sp.name || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
-        <input data-spouse-birth class="w-full p-2 border border-gold/70 rounded-lg bg-white" inputmode="numeric" placeholder="Năm sinh" value="${String(sp.birthYear || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
+        <input data-spouse-birth class="w-full p-2 border border-gold/70 rounded-lg bg-white" inputmode="text" placeholder="Ngày/tháng/năm sinh (vd: 20/10/1992)" value="${String(sp.birthYear || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
         <input data-spouse-address class="w-full p-2 border border-gold/70 rounded-lg bg-white" placeholder="Địa chỉ vợ/chồng" value="${String(sp.address || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" />
         <label class="block text-[11px] font-semibold text-crimson">Ngày giỗ của vợ/chồng:</label>
         <div class="grid grid-cols-2 gap-2">
@@ -2475,7 +2488,7 @@
           <label class="block font-semibold text-crimson">Họ và tên:</label>
           <input id="editMemName" type="text" value="${member.name.replace(/"/g, '&quot;')}" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <label class="block font-semibold text-crimson">Năm sinh:</label>
-          <input id="editMemBirth" type="text" inputmode="numeric" value="${String(member.birthYear || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" placeholder="vd: 1990" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
+          <input id="editMemBirth" type="text" inputmode="text" value="${String(member.birthYear || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" placeholder="Ngày/tháng/năm sinh (vd: 15/08/1990)" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <label class="block font-semibold text-crimson">Vợ hoặc chồng:</label>
           <div id="editMemSpouses" class="space-y-2"></div>
           <button type="button" onclick="addSpouseRow('editMemSpouses')" class="w-full border border-gold rounded-lg py-2 font-bold text-crimson">＋ Thêm vợ/chồng</button>
@@ -3463,11 +3476,37 @@
       applyTreeTransform();
     }
 
-    function resetTreeView() {
-      treeScale = 0.45;
+    function centerTreeInViewport(targetScale = 0.45) {
+      const viewport = document.getElementById('branchViewport');
+      const rootEl = document.getElementById('treeCanvasRoot');
+      treeScale = targetScale;
       treePanX = 0;
       treePanY = 0;
       applyTreeTransform();
+
+      if (!viewport || !rootEl) return;
+
+      requestAnimationFrame(() => {
+        const vRect = viewport.getBoundingClientRect();
+        const rRect = rootEl.getBoundingClientRect();
+        if (!vRect.width || !rRect.width) return;
+
+        const currentCenterX = rRect.left + rRect.width / 2;
+        const targetCenterX = vRect.left + vRect.width / 2;
+        const targetTopY = vRect.top + 16;
+
+        treePanX += (targetCenterX - currentCenterX);
+        treePanY += (targetTopY - rRect.top);
+        applyTreeTransform();
+
+        if (typeof drawTreeConnectors === 'function' && currentBranchKey) {
+          drawTreeConnectors(currentBranchKey);
+        }
+      });
+    }
+
+    function resetTreeView() {
+      centerTreeInViewport(0.45);
     }
 
     function setupTreePanZoom() {
@@ -3650,19 +3689,7 @@
       requestAnimationFrame(() => {
         drawTreeConnectors(branchKey);
         if (!preserveView && !highlightName) {
-          const viewport = document.getElementById('branchViewport');
-          const rootEl = document.getElementById('treeCanvasRoot');
-          const rootNodeBtn = rootEl ? rootEl.querySelector('[data-node-id="' + branch.root.id + '"] .member-node') : null;
-          if (viewport && rootEl && rootNodeBtn) {
-            const vRect = viewport.getBoundingClientRect();
-            const rRect = rootNodeBtn.getBoundingClientRect();
-            const desiredCenterX = vRect.left + vRect.width * 0.56;
-            const desiredTopY = vRect.top + 28;
-            treePanX += (desiredCenterX - (rRect.left + rRect.width / 2));
-            treePanY += (desiredTopY - rRect.top);
-            applyTreeTransform();
-            drawTreeConnectors(branchKey);
-          }
+          centerTreeInViewport(0.45);
         }
         if (preserveView && focusNodeId) {
           focusTreeNodeInViewport(focusNodeId);
@@ -4126,13 +4153,10 @@
             setTimeout(function () { if (button) button.disabled = false; }, 1200);
             return;
           }
-          // Website/PWA trên iOS hoặc trình duyệt hỗ trợ Web Notifications.
-          if (!('Notification' in window) || typeof Notification.requestPermission !== 'function') {
-            if (message) message.textContent = 'Trên iPhone, hãy thêm website vào Màn hình chính và mở từ biểu tượng đó để bật thông báo nếu iOS hỗ trợ.';
-            return;
-          }
-          const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-          window.onNativeNotificationPermissionResult(permission === 'granted');
+          // Chỉ dành cho APK Android: nếu cầu nối native chưa có thì không hiện hướng dẫn iPhone.
+          if (message) message.textContent = 'Ứng dụng chưa hỗ trợ xin quyền Android trong phiên bản này. Hãy cập nhật APK bằng mã nguồn Android mới.';
+          if (button) button.disabled = false;
+          return;
         } catch (e) {
           if (message) message.textContent = 'Không thể xin quyền thông báo. Hãy kiểm tra quyền thông báo trong Cài đặt của thiết bị.';
           if (button) button.disabled = false;
@@ -4155,5 +4179,134 @@
   </script>
 
 
+
+  <script>
+    // Hỗ trợ bật/kiểm tra/gửi thử thông báo trực tiếp trên WebApp (HTTPS / localhost)
+    (function initWebAppNotifications() {
+      const VAPID_KEY_STORAGE = 'HO_LE_VINH_VAPID_PUBLIC_KEY';
+
+      window.getWebPushStatusText = function () {
+        if (!('Notification' in window)) return 'Trình duyệt không hỗ trợ Web Notification.';
+        if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+          return 'Cần mở qua HTTPS hoặc localhost để trình duyệt cấp quyền thông báo.';
+        }
+        if (Notification.permission === 'granted') return 'Đã cấp quyền thông báo trên trình duyệt.';
+        if (Notification.permission === 'denied') return 'Quyền thông báo đang bị chặn trong cài đặt trình duyệt.';
+        return 'Chưa cấp quyền thông báo trên trình duyệt.';
+      };
+
+      window.requestWebNotificationPermission = async function () {
+        if (!('Notification' in window)) {
+          openModal('Không hỗ trợ', '<p>Trình duyệt này không hỗ trợ Notification API.</p>');
+          return 'unsupported';
+        }
+        if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+          openModal('Cần HTTPS', '<p>WebApp cần chạy trên <strong>https://</strong> hoặc <strong>localhost</strong> mới có thể bật thông báo.</p>');
+          return 'insecure';
+        }
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          try { localStorage.setItem('apkDeathPermissionGranted', '1'); } catch (e) {}
+          await subscribeWebPushIfConfigured();
+        }
+        return permission;
+      };
+
+      window.sendTestWebNotification = async function () {
+        const perm = Notification.permission === 'granted'
+          ? 'granted'
+          : await window.requestWebNotificationPermission();
+        if (perm !== 'granted') {
+          openModal('Chưa cấp quyền', `<p>${window.getWebPushStatusText()}</p>`);
+          return;
+        }
+        const title = '🕯️ Thông báo thử - Họ Lê Vinh';
+        const body = 'Thông báo WebApp đang hoạt động trên thiết bị này.';
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, {
+              body,
+              icon: './icon-ho-le-vinh.svg',
+              badge: './icon-ho-le-vinh.svg',
+              tag: 'ho-le-vinh-test'
+            });
+            return;
+          }
+        }
+        new Notification(title, { body, icon: './icon-ho-le-vinh.svg' });
+      };
+
+      function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = atob(base64);
+        return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+      }
+
+      async function subscribeWebPushIfConfigured() {
+        try {
+          const vapidKey = (window.HO_LE_VINH_VAPID_PUBLIC_KEY || localStorage.getItem(VAPID_KEY_STORAGE) || '').trim();
+          if (!vapidKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+          const reg = await navigator.serviceWorker.ready;
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(vapidKey)
+            });
+          }
+          try {
+            localStorage.setItem('HO_LE_VINH_PUSH_SUBSCRIPTION', JSON.stringify(sub));
+          } catch (e) {}
+          return sub;
+        } catch (err) {
+          console.warn('[WebPush] Không đăng ký được PushSubscription:', err);
+          return null;
+        }
+      }
+
+      // Override requestApkDeathPermission so WebApp users can also enable browser notifications cleanly
+      const prevApkReq = window.requestApkDeathPermission;
+      window.requestApkDeathPermission = async function () {
+        const message = document.getElementById('apkDeathPermissionMessage');
+        const button = document.getElementById('apkDeathPermissionAllow');
+        if (window.AndroidNotificationPermission && typeof window.AndroidNotificationPermission.requestNotificationPermission === 'function') {
+          return prevApkReq ? prevApkReq() : undefined;
+        }
+        const perm = await window.requestWebNotificationPermission();
+        if (perm === 'granted') {
+          if (message) message.textContent = 'Đã bật thông báo trên WebApp! Bạn sẽ nhận nhắc nhở khi mở app hoặc khi có Web Push từ máy chủ.';
+          if (button) button.textContent = 'Đã cho phép';
+          setTimeout(() => closeApkDeathPermissionPrompt(), 1200);
+        } else if (message) {
+          message.textContent = window.getWebPushStatusText();
+        }
+      };
+
+      // Inject a clean WebApp Notification control card inside Cài đặt -> adminMenuBox once DOM is ready
+      window.addEventListener('DOMContentLoaded', () => {
+        const menuBox = document.getElementById('adminMenuBox');
+        if (menuBox && !document.getElementById('webappNotifyCard')) {
+          const card = document.createElement('div');
+          card.id = 'webappNotifyCard';
+          card.className = 'bg-white border-2 border-cream-border rounded-2xl p-4 shadow-sm space-y-2.5';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-serif text-[15px] font-bold text-crimson">🔔 Thông báo WebApp</h3>
+              <span id="webNotifyPermBadge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#f3ead8] text-[#5c4632]">${window.getWebPushStatusText()}</span>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="requestWebNotificationPermission().then(p => { const b = document.getElementById('webNotifyPermBadge'); if (b) b.textContent = window.getWebPushStatusText(); if (p === 'granted') openModal('Đã bật thông báo', '<p>Trình duyệt đã cấp quyền thông báo cho WebApp.</p>'); })" class="flex-1 py-2 rounded-xl gold-gradient text-[#3b1e03] font-bold text-[12px]">Bật quyền</button>
+              <button type="button" onclick="sendTestWebNotification()" class="flex-1 py-2 rounded-xl crimson-gradient text-gold-light font-bold text-[12px]">Gửi thử</button>
+            </div>
+            <p class="text-[10.5px] text-[#6d5947]">Để báo khi đóng trình duyệt, hãy cấu hình VAPID Public Key và gửi push qua Web Push / Cloud Functions.</p>
+          `;
+          menuBox.appendChild(card);
+        }
+      });
+    })();
+  </script>
 </body>
+
 </html>
