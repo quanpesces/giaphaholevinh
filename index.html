@@ -1928,77 +1928,8 @@
       document.getElementById('newAnnBranch')?.classList.toggle('hidden', type === 'affair');
     }
 
-    
-    async function enqueueRemotePushNotification(announcement) {
-      try {
-        if (!announcement || !window.db || !window.firestoreCollection || !window.firestoreAddDoc) return;
-        const ref = window.firestoreCollection(window.db, 'pushQueue');
-        await window.firestoreAddDoc(ref, {
-          announcementId: announcement.id || ('a_' + Date.now()),
-          type: announcement.type || 'affair',
-          branch: announcement.branch || 'all',
-          date: announcement.date || '',
-          calendar: announcement.calendar || '',
-          title: announcement.title || '',
-          content: announcement.content || '',
-          status: 'pending',
-          createdAt: new Date().toISOString()
-        });
-      } catch (e) {
-        console.warn('Enqueue pushQueue failed:', e);
-      }
-    }
-
     async function dispatchAnnouncementNotification(announcement) {
-      const iconPrefix = announcement.type === 'death' ? '🕯️' : '📢';
-      const dateSuffix = announcement.date ? ` (${announcement.date}${announcement.calendar ? ' ' + announcement.calendar : ''})` : '';
-      const title = `${iconPrefix} ${announcement.title}${dateSuffix}`;
-      const body = announcement.content || 'Thông báo mới từ dòng họ Lê Vinh.';
-      if (!('Notification' in window)) return { sent: false, reason: 'unsupported' };
-      let perm = Notification.permission;
-      if (perm === 'default' && typeof 
-    async function syncPushSubscriptionToFirestore(subscription) {
-      try {
-        if (!subscription || !window.db || !window.firestoreDoc || !window.firestoreSetDoc) return;
-        const json = subscription.toJSON ? subscription.toJSON() : subscription;
-        const endpointKey = btoa(unescape(encodeURIComponent(json.endpoint || String(Date.now())))).replace(/[^a-zA-Z0-9]/g, '').slice(-48);
-        const ref = window.firestoreDoc(window.db, 'pushSubscriptions', endpointKey || 'sub_' + Date.now());
-        await window.firestoreSetDoc(ref, {
-          subscription: json,
-          endpoint: json.endpoint || '',
-          userAgent: navigator.userAgent || '',
-          platform: navigator.platform || '',
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-      } catch (e) {
-        console.warn('Sync pushSubscription to Firestore failed:', e);
-      }
-    }
-    window.syncPushSubscriptionToFirestore = syncPushSubscriptionToFirestore;
-
-    window.requestWebNotificationPermission === 'function') {
-        perm = await window.requestWebNotificationPermission();
-      }
-      if (perm !== 'granted') return { sent: false, reason: perm };
-      try {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg && reg.showNotification) {
-            await reg.showNotification(title, {
-              body,
-              icon: './icon-ho-le-vinh.svg',
-              badge: './icon-ho-le-vinh.svg',
-              tag: announcement.id || 'ho-le-vinh-ann',
-              renotify: true
-            });
-            return { sent: true };
-          }
-        }
-        new Notification(title, { body, icon: './icon-ho-le-vinh.svg' });
-        return { sent: true };
-      } catch (e) {
-        return { sent: false, reason: e && e.message ? e.message : 'error' };
-      }
+      return { sent: false, reason: "disabled" };
     }
 
     function addAnnouncement() {
@@ -2027,7 +1958,6 @@
       saveAppState();
       renderAnnouncements();
       closeModal();
-      enqueueRemotePushNotification(newAnn);
       dispatchAnnouncementNotification(newAnn).then((res) => {
         const note = res && res.sent
           ? '<p class="text-[12px] text-[#0f7c46] font-semibold mt-1">✅ Đã gửi thông báo đẩy trên thiết bị này.</p>'
@@ -2039,7 +1969,6 @@
     function sendAnnouncementNow(idx) {
       const item = (appState.announcements || [])[idx];
       if (!item) return;
-      enqueueRemotePushNotification(item);
       dispatchAnnouncementNotification(item).then((res) => {
         if (res && res.sent) {
           openModal('Đã gửi thông báo', `<p>Đã gửi thông báo <strong>${escapeAlbumText(item.title)}</strong> trên thiết bị này.</p>`);
@@ -2991,25 +2920,10 @@
       appState.notifyPreferenceVersion = 2;
       saveAppState();
       renderAnnouncements();
-
-      if (branchKey !== 'all' && 'Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().then(permission => {
-          if (permission === 'granted') {
-            checkTomorrowDeathAnniversaries(false);
-          }
-        }).catch(() => {});
-      } else {
-        checkTomorrowDeathAnniversaries(false);
-      }
+      checkTomorrowDeathAnniversaries(false);
     }
 
     function sendPushNotification(title, body) {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification(title, { body });
-          return true;
-        } catch (e) {}
-      }
       return false;
     }
 
@@ -4109,25 +4023,6 @@
           });
         };
 
-        window.saveAppState = function () {
-          originalSaveAppState();
-          if (isApplyingRemote) return;
-          if (auth && !auth.currentUser) {
-            setSyncStatus('Trạng thái đồng bộ: Lưu cục bộ (chưa đăng nhập Firebase)');
-            return;
-          }
-          setSyncStatus('Trạng thái đồng bộ: Đang lưu...');
-          docRef.set({
-            updatedAt: Date.now(),
-            state: appState
-          }).then(() => {
-            setSyncStatus(`Trạng thái đồng bộ: Đã lưu (${new Date().toLocaleTimeString('vi-VN')})`);
-          }).catch((err) => {
-            console.error('[Firestore Sync] Ghi lỗi:', err);
-            setSyncStatus(`Trạng thái đồng bộ: Lỗi (${err && err.code ? err.code : 'ghi'})`);
-          });
-        };
-
         docRef.onSnapshot((snap) => {
           if (!snap.exists) {
             if (auth && !auth.currentUser) {
@@ -4202,204 +4097,53 @@
     }
   </script>
 
-  <!-- Hộp thoại xin quyền thông báo ngày giỗ cho bản APK -->
-  <div id="apkDeathPermissionPrompt" class="hidden fixed inset-0 z-[99999] flex items-center justify-center bg-black/60 p-5" role="dialog" aria-modal="true" aria-labelledby="apkDeathPermissionTitle">
-    <div class="w-full max-w-sm rounded-2xl border-2 border-[#d4a138] bg-[#fffdf8] p-5 shadow-2xl">
-      <div class="mb-2 text-center text-3xl">🔔</div>
-      <h2 id="apkDeathPermissionTitle" class="text-center text-lg font-bold text-[#6b0b0e]">Bật thông báo ngày giỗ</h2>
-      <p id="apkDeathPermissionMessage" class="mt-3 text-center text-sm leading-relaxed text-[#5f4a36]">Cho phép ứng dụng gửi nhắc nhở ngày giỗ của gia tộc trên thiết bị này.</p>
-      <div class="mt-5 grid grid-cols-2 gap-3">
-        <button type="button" onclick="closeApkDeathPermissionPrompt()" class="rounded-xl border border-[#d8c7a8] bg-white px-3 py-3 text-sm font-semibold text-[#5f4a36]">Để sau</button>
-        <button id="apkDeathPermissionAllow" type="button" onclick="requestApkDeathPermission()" class="rounded-xl bg-[#6b0b0e] px-3 py-3 text-sm font-bold text-[#efd080]">Cho phép thông báo</button>
-      </div>
-    </div>
-  </div>
   <script>
-    (function () {
-      const promptId = 'apkDeathPermissionPrompt';
-      window.closeApkDeathPermissionPrompt = function () {
-        const el = document.getElementById(promptId);
-        if (el) el.classList.add('hidden');
-        try { localStorage.setItem('apkDeathPermissionPromptDismissed', '1'); } catch (e) {}
-      };
-      window.onNativeNotificationPermissionResult = function (granted) {
-        const message = document.getElementById('apkDeathPermissionMessage');
-        const button = document.getElementById('apkDeathPermissionAllow');
-        if (granted) {
-          if (message) message.textContent = 'Đã cấp quyền thông báo cho ứng dụng. Lưu ý: cần có lịch nhắc riêng để thông báo tự chạy khi ứng dụng đóng.';
-          if (button) button.textContent = 'Đã cho phép';
-          try { localStorage.setItem('apkDeathPermissionGranted', '1'); } catch (e) {}
-        } else {
-          if (message) message.textContent = 'Bạn chưa cấp quyền thông báo. Hãy chọn Cho phép trong hộp thoại Android hoặc bật quyền trong Cài đặt.';
-          if (button) button.textContent = 'Thử lại';
-        }
-      };
-      window.requestApkDeathPermission = async function () {
-        const message = document.getElementById('apkDeathPermissionMessage');
-        const button = document.getElementById('apkDeathPermissionAllow');
-        try {
-          // APK Android: gọi cầu nối native để Android hiện hộp thoại quyền hệ thống.
-          if (window.AndroidNotificationPermission && typeof window.AndroidNotificationPermission.requestNotificationPermission === 'function') {
-            if (message) message.textContent = 'Đang mở hộp thoại xin quyền thông báo của Android…';
-            if (button) button.disabled = true;
-            window.AndroidNotificationPermission.requestNotificationPermission();
-            setTimeout(function () { if (button) button.disabled = false; }, 1200);
-            return;
-          }
-          // Chỉ dành cho APK Android: nếu cầu nối native chưa có thì không hiện hướng dẫn iPhone.
-          if (message) message.textContent = 'Ứng dụng chưa hỗ trợ xin quyền Android trong phiên bản này. Hãy cập nhật APK bằng mã nguồn Android mới.';
-          if (button) button.disabled = false;
-          return;
-        } catch (e) {
-          if (message) message.textContent = 'Không thể xin quyền thông báo. Hãy kiểm tra quyền thông báo trong Cài đặt của thiết bị.';
-          if (button) button.disabled = false;
-        }
-      };
+    // Modal thông báo thủ công trong app (gói Spark miễn phí, không xin quyền Notification / Web Push)
+    (function initManualAppAnnouncement() {
+      const OVERLAY_ID = 'ho-le-vinh-manual-announcement-modal';
+      function closeManualAnnouncement() {
+        const el = document.getElementById(OVERLAY_ID);
+        if (el) el.remove();
+      }
+      function renderManualAnnouncement(title, message) {
+        closeManualAnnouncement();
+        const overlay = document.createElement('div');
+        overlay.id = OVERLAY_ID;
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:2147483000;';
+        const box = document.createElement('div');
+        box.style.cssText = 'width:100%;max-width:420px;background:#fffdf8;color:#2d1a10;border:2px solid #d4a138;border-radius:16px;padding:20px;box-shadow:0 18px 42px rgba(0,0,0,0.35);';
+        const h = document.createElement('h3');
+        h.textContent = title || 'Thông báo Họ Lê Vinh';
+        h.style.cssText = 'margin:0 0 10px;font-size:18px;font-weight:700;color:#6b0b0e;';
+        const p = document.createElement('p');
+        p.textContent = message;
+        p.style.cssText = 'margin:0 0 16px;font-size:14px;line-height:1.55;white-space:pre-line;';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Đóng';
+        btn.style.cssText = 'padding:9px 18px;border:0;border-radius:10px;background:#6b0b0e;color:#f7dfa0;font-weight:700;cursor:pointer;';
+        btn.addEventListener('click', closeManualAnnouncement);
+        box.append(h, p, btn);
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+      }
       window.addEventListener('load', function () {
-        let dismissed = false, granted = false;
-        try {
-          dismissed = localStorage.getItem('apkDeathPermissionPromptDismissed') === '1';
-          granted = localStorage.getItem('apkDeathPermissionGranted') === '1';
-        } catch (e) {}
-        if (!dismissed && !granted) {
-          setTimeout(function () {
-            const el = document.getElementById(promptId);
-            if (el) el.classList.remove('hidden');
-          }, 900);
-        }
-      });
-    })();
-  </script>
-
-
-
-  <script>
-    // Hỗ trợ bật/kiểm tra/gửi thử thông báo trực tiếp trên WebApp (HTTPS / localhost)
-    (function initWebAppNotifications() {
-      const VAPID_KEY_STORAGE = 'HO_LE_VINH_VAPID_PUBLIC_KEY';
-
-      window.getWebPushStatusText = function () {
-        if (!('Notification' in window)) return 'Trình duyệt không hỗ trợ Web Notification.';
-        if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-          return 'Cần mở qua HTTPS hoặc localhost để trình duyệt cấp quyền thông báo.';
-        }
-        if (Notification.permission === 'granted') return 'Đã cấp quyền thông báo trên trình duyệt.';
-        if (Notification.permission === 'denied') return 'Quyền thông báo đang bị chặn trong cài đặt trình duyệt.';
-        return 'Chưa cấp quyền thông báo trên trình duyệt.';
-      };
-
-      window.requestWebNotificationPermission = async function () {
-        if (!('Notification' in window)) {
-          openModal('Không hỗ trợ', '<p>Trình duyệt này không hỗ trợ Notification API.</p>');
-          return 'unsupported';
-        }
-        if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-          openModal('Cần HTTPS', '<p>WebApp cần chạy trên <strong>https://</strong> hoặc <strong>localhost</strong> mới có thể bật thông báo.</p>');
-          return 'insecure';
-        }
-        const permission = await Notification.requestPermission();
-        if (permission === 'granted') {
-          try { localStorage.setItem('apkDeathPermissionGranted', '1'); } catch (e) {}
-          await subscribeWebPushIfConfigured();
-        }
-        return permission;
-      };
-
-      window.sendTestWebNotification = async function () {
-        const perm = Notification.permission === 'granted'
-          ? 'granted'
-          : await window.requestWebNotificationPermission();
-        if (perm !== 'granted') {
-          openModal('Chưa cấp quyền', `<p>${window.getWebPushStatusText()}</p>`);
-          return;
-        }
-        const title = '🕯️ Thông báo thử - Họ Lê Vinh';
-        const body = 'Thông báo WebApp đang hoạt động trên thiết bị này.';
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg && reg.showNotification) {
-            await reg.showNotification(title, {
-              body,
-              icon: './icon-ho-le-vinh.svg',
-              badge: './icon-ho-le-vinh.svg',
-              tag: 'ho-le-vinh-test'
-            });
-            return;
-          }
-        }
-        new Notification(title, { body, icon: './icon-ho-le-vinh.svg' });
-      };
-
-      function urlBase64ToUint8Array(base64String) {
-        const padding = '='.repeat((4 - base64String.length % 4) % 4);
-        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-        const rawData = atob(base64);
-        return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
-      }
-
-      async function subscribeWebPushIfConfigured() {
-        try {
-          const vapidKey = (window.HO_LE_VINH_VAPID_PUBLIC_KEY || localStorage.getItem(VAPID_KEY_STORAGE) || '').trim();
-          if (!vapidKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return null;
-          const reg = await navigator.serviceWorker.ready;
-          let sub = await reg.pushManager.getSubscription();
-          if (!sub) {
-            sub = await reg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array(vapidKey)
-            });
-          }
+        setTimeout(function () {
+          if (!window.firebase || !firebase.apps || !firebase.apps.length) return;
           try {
-            localStorage.setItem('HO_LE_VINH_PUSH_SUBSCRIPTION', JSON.stringify(sub));
+            firebase.firestore().collection('announcements').doc('current').get().then(function (snap) {
+              if (!snap || !snap.exists) return;
+              const data = snap.data() || {};
+              if (data.active === true && data.message) {
+                renderManualAnnouncement(data.title, String(data.message));
+              }
+            }).catch(function () {});
           } catch (e) {}
-          return sub;
-        } catch (err) {
-          console.warn('[WebPush] Không đăng ký được PushSubscription:', err);
-          return null;
-        }
-      }
-
-      // Override requestApkDeathPermission so WebApp users can also enable browser notifications cleanly
-      const prevApkReq = window.requestApkDeathPermission;
-      window.requestApkDeathPermission = async function () {
-        const message = document.getElementById('apkDeathPermissionMessage');
-        const button = document.getElementById('apkDeathPermissionAllow');
-        if (window.AndroidNotificationPermission && typeof window.AndroidNotificationPermission.requestNotificationPermission === 'function') {
-          return prevApkReq ? prevApkReq() : undefined;
-        }
-        const perm = await window.requestWebNotificationPermission();
-        if (perm === 'granted') {
-          if (message) message.textContent = 'Đã bật thông báo trên WebApp! Bạn sẽ nhận nhắc nhở khi mở app hoặc khi có Web Push từ máy chủ.';
-          if (button) button.textContent = 'Đã cho phép';
-          setTimeout(() => closeApkDeathPermissionPrompt(), 1200);
-        } else if (message) {
-          message.textContent = window.getWebPushStatusText();
-        }
-      };
-
-      // Inject a clean WebApp Notification control card inside Cài đặt -> adminMenuBox once DOM is ready
-      window.addEventListener('DOMContentLoaded', () => {
-        const menuBox = document.getElementById('adminMenuBox');
-        if (menuBox && !document.getElementById('webappNotifyCard')) {
-          const card = document.createElement('div');
-          card.id = 'webappNotifyCard';
-          card.className = 'bg-white border-2 border-cream-border rounded-2xl p-4 shadow-sm space-y-2.5';
-          card.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="font-serif text-[15px] font-bold text-crimson">🔔 Thông báo WebApp</h3>
-              <span id="webNotifyPermBadge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#f3ead8] text-[#5c4632]">${window.getWebPushStatusText()}</span>
-            </div>
-            <div class="flex gap-2">
-              <button type="button" onclick="requestWebNotificationPermission().then(p => { const b = document.getElementById('webNotifyPermBadge'); if (b) b.textContent = window.getWebPushStatusText(); if (p === 'granted') openModal('Đã bật thông báo', '<p>Trình duyệt đã cấp quyền thông báo cho WebApp.</p>'); })" class="flex-1 py-2 rounded-xl gold-gradient text-[#3b1e03] font-bold text-[12px]">Bật quyền</button>
-              <button type="button" onclick="sendTestWebNotification()" class="flex-1 py-2 rounded-xl crimson-gradient text-gold-light font-bold text-[12px]">Gửi thử</button>
-            </div>
-            <p class="text-[10.5px] text-[#6d5947]">Để báo khi đóng trình duyệt, hãy cấu hình VAPID Public Key và gửi push qua Web Push / Cloud Functions.</p>
-          `;
-          menuBox.appendChild(card);
-        }
+        }, 1200);
       });
     })();
   </script>
+
 </body>
 
 </html>
