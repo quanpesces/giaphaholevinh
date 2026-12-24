@@ -3552,22 +3552,27 @@
 
       if (!viewport || !rootEl) return;
 
-      // Căn theo vị trí thực tế của cây bên trong khung nhìn sau khi áp dụng tỷ lệ.
-      // Cách này vẫn căn đúng khi cây rộng hơn khung hoặc lớp chứa có padding/inline-block.
-      requestAnimationFrame(() => {
+      // Đợi WebView hoàn tất bố cục trước khi đo, tránh lệch tâm khi mở một chi trên Android.
+      // Đo theo khung nhìn thực tế và tính cả viền/padding của viewport.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
         const viewportRect = viewport.getBoundingClientRect();
         const rootRect = rootEl.getBoundingClientRect();
         if (!viewport.clientWidth || !rootRect.width) return;
 
-        const rootCenterX = (rootRect.left - viewportRect.left) + rootRect.width / 2;
-        treePanX = viewport.clientWidth / 2 - rootCenterX;
-        treePanY = 16 - (rootRect.top - viewportRect.top);
+        const viewportContentLeft = viewportRect.left + viewport.clientLeft;
+        const viewportContentTop = viewportRect.top + viewport.clientTop;
+        const rootCenterX = (rootRect.left - viewportContentLeft) + rootRect.width / 2;
+        const rootTop = rootRect.top - viewportContentTop;
+
+        // Cộng độ lệch cần bù thay vì gán theo tọa độ ngoài khung; ổn định hơn trong WebView.
+        treePanX += viewport.clientWidth / 2 - rootCenterX;
+        treePanY += 16 - rootTop;
         applyTreeTransform();
 
         if (typeof drawTreeConnectors === 'function' && currentBranchKey) {
-          drawTreeConnectors(currentBranchKey);
+          requestAnimationFrame(() => drawTreeConnectors(currentBranchKey));
         }
-      });
+      }));
     }
 
     function resetTreeView() {
