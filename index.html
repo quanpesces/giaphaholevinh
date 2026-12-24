@@ -3131,11 +3131,33 @@
               `;
             }).join('')}
           </div>`;
-      openModal('Thông báo việc họ & Ngày giỗ', bodyHtml);
+      const skipTodayHtml = `
+        <label class="flex items-center gap-2 mt-3 pt-3 border-t border-cream-border text-[12px] font-semibold text-[#5c4632]">
+          <input type="checkbox" onchange="setSkipAnnouncementsToday(this.checked)" class="w-4 h-4 accent-[#6b0b0e]" />
+          Bỏ qua thông báo trong hôm nay
+        </label>`;
+      openModal('Thông báo việc họ & Ngày giỗ', bodyHtml + skipTodayHtml);
+    }
+
+    // Chỉ bỏ qua cửa sổ thông báo tự bật trong ngày hiện tại; không xóa thông báo hay dữ liệu gia phả.
+    function getAnnouncementSkipTodayKey() {
+      const d = new Date();
+      return 'hoLeVinhSkipAnnouncements_' + d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+    window.setSkipAnnouncementsToday = function (checked) {
+      try {
+        if (checked) localStorage.setItem(getAnnouncementSkipTodayKey(), '1');
+        else localStorage.removeItem(getAnnouncementSkipTodayKey());
+      } catch (e) {}
+      if (checked && typeof closeModal === 'function') closeModal();
+    }
+    function shouldSkipAnnouncementsToday() {
+      try { return localStorage.getItem(getAnnouncementSkipTodayKey()) === '1'; } catch (e) { return false; }
     }
 
     // Bảng thông báo nội bộ, không dùng quyền thông báo của hệ điều hành.
     window.openStartupAnnouncementsModal = function openStartupAnnouncementsModal() {
+      if (shouldSkipAnnouncementsToday()) return;
       try {
         const frame = document.getElementById('appFrame');
         if (frame && getComputedStyle(frame).visibility === 'hidden') return;
@@ -4276,12 +4298,24 @@
         const p = document.createElement('p');
         p.textContent = message;
         p.style.cssText = 'margin:0 0 16px;font-size:14px;line-height:1.55;white-space:pre-line;';
+        const skipLabel = document.createElement('label');
+        skipLabel.style.cssText = 'display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:12px;font-weight:600;color:#5c4632;';
+        const skipCheck = document.createElement('input');
+        skipCheck.type = 'checkbox';
+        skipCheck.style.cssText = 'width:16px;height:16px;accent-color:#6b0b0e;';
+        skipCheck.addEventListener('change', function () {
+          if (skipCheck.checked && typeof window.setSkipAnnouncementsToday === 'function') window.setSkipAnnouncementsToday(true);
+          if (skipCheck.checked) closeManualAnnouncement();
+        });
+        const skipText = document.createElement('span');
+        skipText.textContent = 'Bỏ qua thông báo trong hôm nay';
+        skipLabel.append(skipCheck, skipText);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = 'Đóng';
         btn.style.cssText = 'padding:9px 18px;border:0;border-radius:10px;background:#6b0b0e;color:#f7dfa0;font-weight:700;cursor:pointer;';
         btn.addEventListener('click', closeManualAnnouncement);
-        box.append(h, p, btn);
+        box.append(h, p, skipLabel, btn);
         overlay.appendChild(box);
         document.body.appendChild(overlay);
       }
@@ -4296,6 +4330,7 @@
               if (!snap || !snap.exists) return;
               const data = snap.data() || {};
               if (data.active !== true || !data.message) return;
+              if (typeof shouldSkipAnnouncementsToday === 'function' && shouldSkipAnnouncementsToday()) return;
 
               // Nếu là báo giỗ theo chi riêng, chỉ hiện cho máy thuộc chi đó (hoặc chọn tất cả)
               const userBranch = (window.appState && appState.notifyBranch) ? appState.notifyBranch : 'all';
