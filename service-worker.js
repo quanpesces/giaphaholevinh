@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ho-le-vinh-v5';
+const CACHE_NAME = 'ho-le-vinh-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -26,13 +26,32 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  const isAppDocument = event.request.mode === 'navigate' ||
+    url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
+  if (isAppDocument) {
+    // Ưu tiên bản mới từ mạng; nếu ngoại tuyến mới dùng bản đã cache.
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) =>
       cached ||
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => cached)
