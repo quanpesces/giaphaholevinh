@@ -3923,6 +3923,8 @@
         const authLoginBtn = document.getElementById('firebaseLoginBtn');
         const setSyncStatus = (text) => {
           if (statusEl) statusEl.textContent = text;
+          const treeStatus = document.getElementById('treeFirestoreSyncStatus');
+          if (treeStatus) treeStatus.textContent = text;
         };
 
         const renderAuthUI = (user) => {
