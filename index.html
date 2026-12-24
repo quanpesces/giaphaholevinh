@@ -3552,16 +3552,16 @@
 
       if (!viewport || !rootEl) return;
 
-      // Đo theo kích thước layout gốc, tránh lệch ra mép khi WebView áp dụng scale.
+      // Căn theo vị trí thực tế của cây bên trong khung nhìn sau khi áp dụng tỷ lệ.
+      // Cách này vẫn căn đúng khi cây rộng hơn khung hoặc lớp chứa có padding/inline-block.
       requestAnimationFrame(() => {
-        const viewportWidth = viewport.clientWidth;
-        const rootWidth = rootEl.offsetWidth;
-        const rootTop = rootEl.offsetTop || 0;
-        const rootLeft = rootEl.offsetLeft || 0;
-        if (!viewportWidth || !rootWidth) return;
+        const viewportRect = viewport.getBoundingClientRect();
+        const rootRect = rootEl.getBoundingClientRect();
+        if (!viewport.clientWidth || !rootRect.width) return;
 
-        treePanX = (viewportWidth - rootWidth * treeScale) / 2 - rootLeft * treeScale;
-        treePanY = 16 - rootTop * treeScale;
+        const rootCenterX = (rootRect.left - viewportRect.left) + rootRect.width / 2;
+        treePanX = viewport.clientWidth / 2 - rootCenterX;
+        treePanY = 16 - (rootRect.top - viewportRect.top);
         applyTreeTransform();
 
         if (typeof drawTreeConnectors === 'function' && currentBranchKey) {
