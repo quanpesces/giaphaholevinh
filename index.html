@@ -772,6 +772,10 @@
             <button type="button" onclick="openBranchManagerModal()" class="w-full gold-gradient text-[#3b1e03] font-bold text-[12px] px-3 py-2 rounded-lg shadow-sm active:scale-95">
               + Thêm chi / Đổi tên chi / Xóa chi
             </button>
+            <button id="treeAdminSyncFirestoreBtn" type="button" onclick="syncFirestoreNow()" class="w-full bg-[#176b45] border border-[#0f5636] text-white font-bold text-[12px] px-3 py-2 rounded-lg shadow-sm active:scale-95">
+              ☁️ Cập nhật / Đồng bộ dữ liệu
+            </button>
+            <p id="treeFirestoreSyncStatus" class="text-center text-[10.5px] text-[#5c4632]" aria-live="polite"></p>
           </div>
 
           <div class="flex flex-col items-center">
