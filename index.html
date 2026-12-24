@@ -145,6 +145,15 @@
       }
     }
 
+    /* Ô mật khẩu: tránh Safari/WebView tự phóng to và luôn che ký tự ngay khi nhập. */
+    input[type="password"] {
+      font-size: 16px !important;
+      -webkit-text-security: disc !important;
+      text-security: disc;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
     /* Hiệu ứng chuyển màn hình */
     .screen {
       display: none;
