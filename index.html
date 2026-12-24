@@ -3560,7 +3560,7 @@
         const rootLeft = rootEl.offsetLeft || 0;
         if (!viewportWidth || !rootWidth) return;
 
-        treePanX = Math.max(0, (viewportWidth - rootWidth * treeScale) / 2) - rootLeft * treeScale;
+        treePanX = (viewportWidth - rootWidth * treeScale) / 2 - rootLeft * treeScale;
         treePanY = 16 - rootTop * treeScale;
         applyTreeTransform();
 
