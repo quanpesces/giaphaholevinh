@@ -1904,7 +1904,7 @@
           </div>
           <input id="newAnnTitle" type="text" placeholder="Tiêu đề thông báo" class="w-full p-2 border border-gold/70 rounded-lg bg-white" />
           <textarea id="newAnnContent" rows="2" placeholder="Nội dung thông báo..." class="w-full p-2 border border-gold/70 rounded-lg bg-white"></textarea>
-          <button onclick="addAnnouncement()" class="w-full gold-gradient text-[#3b1e03] font-bold py-2 rounded-lg shadow">Cập nhật ra Trang chủ</button>
+          <button onclick="addAnnouncement()" class="w-full gold-gradient text-[#3b1e03] font-bold py-2 rounded-lg shadow">Gửi thông báo &amp; Cập nhật ra Trang chủ</button>
           <div class="max-h-36 overflow-y-auto space-y-1.5 pt-2 border-t border-cream-border">
             ${appState.announcements.map((a, idx) => `
               <div class="flex items-center justify-between bg-[#faf4e8] p-2 rounded-lg gap-2">
@@ -1912,7 +1912,7 @@
                   <p class="truncate text-[11.5px] font-semibold">${escapeAlbumText(a.title || 'Chưa có tiêu đề')}</p>
                   <p class="text-[10px] text-[#806b58]">${a.type === 'death' ? '🕯️ Ngày giỗ' : '📢 Việc họ'}${a.type === 'affair' ? (a.endDate ? ' • Kết thúc: ' + a.endDate : ' • Ghim vĩnh viễn') : (a.date ? ' • ' + escapeAlbumText(a.date) : '')}</p>
                 </div>
-                <button onclick="deleteAnnouncement(${idx})" class="text-red-600 font-bold text-xs shrink-0">Xóa</button>
+                <div class="flex items-center gap-2 shrink-0"><button onclick="sendAnnouncementNow(${idx})" class="text-crimson font-bold text-xs">Gửi</button><button onclick="deleteAnnouncement(${idx})" class="text-red-600 font-bold text-xs">Xóa</button></div>
               </div>
             `).join('')}
           </div>
@@ -1928,6 +1928,38 @@
       document.getElementById('newAnnBranch')?.classList.toggle('hidden', type === 'affair');
     }
 
+    async function dispatchAnnouncementNotification(announcement) {
+      const iconPrefix = announcement.type === 'death' ? '🕯️' : '📢';
+      const dateSuffix = announcement.date ? ` (${announcement.date}${announcement.calendar ? ' ' + announcement.calendar : ''})` : '';
+      const title = `${iconPrefix} ${announcement.title}${dateSuffix}`;
+      const body = announcement.content || 'Thông báo mới từ dòng họ Lê Vinh.';
+      if (!('Notification' in window)) return { sent: false, reason: 'unsupported' };
+      let perm = Notification.permission;
+      if (perm === 'default' && typeof window.requestWebNotificationPermission === 'function') {
+        perm = await window.requestWebNotificationPermission();
+      }
+      if (perm !== 'granted') return { sent: false, reason: perm };
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, {
+              body,
+              icon: './icon-ho-le-vinh.svg',
+              badge: './icon-ho-le-vinh.svg',
+              tag: announcement.id || 'ho-le-vinh-ann',
+              renotify: true
+            });
+            return { sent: true };
+          }
+        }
+        new Notification(title, { body, icon: './icon-ho-le-vinh.svg' });
+        return { sent: true };
+      } catch (e) {
+        return { sent: false, reason: e && e.message ? e.message : 'error' };
+      }
+    }
+
     function addAnnouncement() {
       const title = document.getElementById('newAnnTitle').value.trim();
       const content = document.getElementById('newAnnContent').value.trim();
@@ -1939,7 +1971,7 @@
         alert('Vui lòng nhập ngày giỗ Âm lịch.');
         return;
       }
-      appState.announcements.unshift({
+      const newAnn = {
         id: 'a_' + Date.now(),
         type: announcementType,
         // Việc họ là thông báo toàn họ, không phụ thuộc lựa chọn chi nhận báo giỗ.
@@ -1949,11 +1981,29 @@
         endDate,
         title,
         content
-      });
+      };
+      appState.announcements.unshift(newAnn);
       saveAppState();
       renderAnnouncements();
       closeModal();
-      openModal('Thành công', '<p>Đã cập nhật thông báo lên màn hình chính!</p>');
+      dispatchAnnouncementNotification(newAnn).then((res) => {
+        const note = res && res.sent
+          ? '<p class="text-[12px] text-[#0f7c46] font-semibold mt-1">✅ Đã gửi thông báo đẩy trên thiết bị này.</p>'
+          : '<p class="text-[12px] text-[#6d5947] mt-1">Đã cập nhật màn hình chính (chưa gửi được thông báo đẩy do chưa cấp quyền hoặc trình duyệt chặn).</p>';
+        openModal('Thành công', `<p>Đã cập nhật thông báo lên màn hình chính!</p>${note}`);
+      });
+    }
+
+    function sendAnnouncementNow(idx) {
+      const item = (appState.announcements || [])[idx];
+      if (!item) return;
+      dispatchAnnouncementNotification(item).then((res) => {
+        if (res && res.sent) {
+          openModal('Đã gửi thông báo', `<p>Đã gửi thông báo <strong>${escapeAlbumText(item.title)}</strong> trên thiết bị này.</p>`);
+        } else {
+          openModal('Chưa gửi được thông báo', `<p>Vui lòng kiểm tra quyền thông báo trong <strong>Cài đặt → Thông báo WebApp</strong>.</p>`);
+        }
+      });
     }
 
     function deleteAnnouncement(idx) {
