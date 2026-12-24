@@ -1928,6 +1928,27 @@
       document.getElementById('newAnnBranch')?.classList.toggle('hidden', type === 'affair');
     }
 
+    
+    async function enqueueRemotePushNotification(announcement) {
+      try {
+        if (!announcement || !window.db || !window.firestoreCollection || !window.firestoreAddDoc) return;
+        const ref = window.firestoreCollection(window.db, 'pushQueue');
+        await window.firestoreAddDoc(ref, {
+          announcementId: announcement.id || ('a_' + Date.now()),
+          type: announcement.type || 'affair',
+          branch: announcement.branch || 'all',
+          date: announcement.date || '',
+          calendar: announcement.calendar || '',
+          title: announcement.title || '',
+          content: announcement.content || '',
+          status: 'pending',
+          createdAt: new Date().toISOString()
+        });
+      } catch (e) {
+        console.warn('Enqueue pushQueue failed:', e);
+      }
+    }
+
     async function dispatchAnnouncementNotification(announcement) {
       const iconPrefix = announcement.type === 'death' ? '🕯️' : '📢';
       const dateSuffix = announcement.date ? ` (${announcement.date}${announcement.calendar ? ' ' + announcement.calendar : ''})` : '';
@@ -1935,7 +1956,27 @@
       const body = announcement.content || 'Thông báo mới từ dòng họ Lê Vinh.';
       if (!('Notification' in window)) return { sent: false, reason: 'unsupported' };
       let perm = Notification.permission;
-      if (perm === 'default' && typeof window.requestWebNotificationPermission === 'function') {
+      if (perm === 'default' && typeof 
+    async function syncPushSubscriptionToFirestore(subscription) {
+      try {
+        if (!subscription || !window.db || !window.firestoreDoc || !window.firestoreSetDoc) return;
+        const json = subscription.toJSON ? subscription.toJSON() : subscription;
+        const endpointKey = btoa(unescape(encodeURIComponent(json.endpoint || String(Date.now())))).replace(/[^a-zA-Z0-9]/g, '').slice(-48);
+        const ref = window.firestoreDoc(window.db, 'pushSubscriptions', endpointKey || 'sub_' + Date.now());
+        await window.firestoreSetDoc(ref, {
+          subscription: json,
+          endpoint: json.endpoint || '',
+          userAgent: navigator.userAgent || '',
+          platform: navigator.platform || '',
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (e) {
+        console.warn('Sync pushSubscription to Firestore failed:', e);
+      }
+    }
+    window.syncPushSubscriptionToFirestore = syncPushSubscriptionToFirestore;
+
+    window.requestWebNotificationPermission === 'function') {
         perm = await window.requestWebNotificationPermission();
       }
       if (perm !== 'granted') return { sent: false, reason: perm };
@@ -1986,6 +2027,7 @@
       saveAppState();
       renderAnnouncements();
       closeModal();
+      enqueueRemotePushNotification(newAnn);
       dispatchAnnouncementNotification(newAnn).then((res) => {
         const note = res && res.sent
           ? '<p class="text-[12px] text-[#0f7c46] font-semibold mt-1">✅ Đã gửi thông báo đẩy trên thiết bị này.</p>'
@@ -1997,6 +2039,7 @@
     function sendAnnouncementNow(idx) {
       const item = (appState.announcements || [])[idx];
       if (!item) return;
+      enqueueRemotePushNotification(item);
       dispatchAnnouncementNotification(item).then((res) => {
         if (res && res.sent) {
           openModal('Đã gửi thông báo', `<p>Đã gửi thông báo <strong>${escapeAlbumText(item.title)}</strong> trên thiết bị này.</p>`);
