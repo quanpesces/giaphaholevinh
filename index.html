@@ -4602,6 +4602,62 @@
     })();
   </script>
 
+ 
+<style id="desktop-website-layout-final">
+@media screen and (min-width: 900px) {
+  html, body { width:100% !important; min-width:320px !important; min-height:100% !important; margin:0 !important; padding:0 !important; overflow-x:hidden !important; background:#faf6ee !important; }
+  body { display:block !important; }
+  body > .phone-wrapper {
+    display:block !important; width:100% !important; min-height:100vh !important;
+    height:auto !important; padding:0 !important; margin:0 !important;
+    background:#faf6ee !important;
+  }
+  body > .phone-wrapper > #appFrame,
+  body .phone-wrapper .phone-frame,
+  #appFrame {
+    display:flex !important; flex-direction:column !important;
+    width:100% !important; max-width:none !important; min-width:0 !important;
+    height:auto !important; min-height:100vh !important; max-height:none !important;
+    margin:0 !important; padding:0 !important; border:0 !important;
+    border-radius:0 !important; box-shadow:none !important; overflow:visible !important;
+    background:#faf6ee !important;
+  }
+  #appFrame .phone-scroll,
+  .phone-wrapper .phone-scroll {
+    display:block !important; width:100% !important; max-width:1500px !important;
+    min-width:0 !important; height:auto !important; max-height:none !important;
+    margin:0 auto !important; overflow:visible !important; padding:0 28px 60px !important;
+    box-sizing:border-box !important;
+  }
+  #appFrame > header {
+    position:relative !important; width:100% !important; min-height:88px !important;
+    height:auto !important; padding:18px max(32px, calc((100vw - 1400px)/2)) !important;
+    box-sizing:border-box !important;
+  }
+  #appFrame > nav {
+    position:sticky !important; top:0 !important; z-index:100 !important;
+    display:flex !important; flex-direction:row !important; flex-wrap:wrap !important;
+    justify-content:center !important; gap:12px !important;
+    width:100% !important; padding:14px 24px !important;
+    background:#faf6ee !important; border-bottom:1px solid #dfcfad !important;
+    box-sizing:border-box !important;
+  }
+  #appFrame > nav button {
+    min-width:130px !important; min-height:42px !important; padding:10px 22px !important;
+    font-size:15px !important; border-radius:999px !important;
+  }
+  #appFrame .screen {
+    width:100% !important; max-width:1440px !important; margin-left:auto !important;
+    margin-right:auto !important; box-sizing:border-box !important;
+    padding-left:clamp(24px, 3vw, 52px) !important;
+    padding-right:clamp(24px, 3vw, 52px) !important;
+  }
+  #screen-home .contribution-card { width:100% !important; }
+  #genealogy-credit-footer { position:static !important; width:100% !important; margin-top:auto !important; }
+  #customModal { padding:24px !important; }
+  #customModal > div { width:min(760px, calc(100vw - 48px)) !important; max-width:760px !important; }
+}
+</style>
 </body>
 
 </html>
