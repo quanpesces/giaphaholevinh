@@ -3248,7 +3248,8 @@
       const results = [];
       Object.entries(appState.branches || {}).forEach(([bKey, bData]) => {
         [bData.root, ...(bData.nodes || [])].forEach(node => {
-          if (node.name.toLowerCase().includes(q) || bData.title.toLowerCase().includes(q)) {
+          const memberSearchText = [node.name, bData.title, node.birthYear, node.birthDate, node.life, node.deathYear, node.death, node.deathCalendar, node.spouse, node.spouseBirthYear, node.spouseAddress, node.spouseDeath, node.address, node.note, node.phone, node.phoneNumber, node.position, node.role, node.fatherId, ...(Array.isArray(node.spouses) ? node.spouses.flatMap(sp => Object.values(sp || {})) : [])].filter(v => v !== null && v !== undefined).join(' ').toLowerCase();
+          if (memberSearchText.includes(q)) {
             const lifeStr = node.life || '';
             const lifeParts = lifeStr.split('-').map(s => s.trim());
             const birthVal = node.birthYear || node.birthDate || (lifeParts[0] || '');
