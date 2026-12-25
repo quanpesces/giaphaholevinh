@@ -4441,8 +4441,13 @@
           </div>`;
         if (typeof openModal === 'function') {
           openModal('Thông báo từ quản trị viên', body);
-          const closeButton = document.querySelector('#customModal button[aria-label="Đóng thông báo"]');
+          // Thông báo gửi từ quản trị viên chỉ có nút "Đã đọc":
+          // ẩn nút X phía trên và thanh chân modal có nút "Đóng".
+          const modal = document.getElementById('customModal');
+          const closeButton = modal && modal.querySelector('button[aria-label="Đóng thông báo"]');
           if (closeButton) closeButton.style.display = 'none';
+          const footer = modal && modal.querySelector('.sticky.bottom-0');
+          if (footer) footer.style.display = 'none';
         }
       }
 
