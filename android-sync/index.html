@@ -3199,6 +3199,15 @@
         const frame = document.getElementById('appFrame');
         if (frame && getComputedStyle(frame).visibility === 'hidden') return;
       } catch (e) {}
+      // Luôn chỉ mở một cửa sổ. Thông báo cố định lấy từ Firestore nếu đã tải;
+      // danh sách ngày giỗ nằm ở phần dưới cùng cửa sổ đó.
+      const fixed = window.currentManualAnnouncementData;
+      if (fixed && fixed.active === true && fixed.message) {
+        if (typeof window.showManualAnnouncementModal === 'function') {
+          window.showManualAnnouncementModal(fixed.title || 'Thông báo Họ Lê Vinh', String(fixed.message));
+          return;
+        }
+      }
       openAnnouncementsDetailModal();
     }
 
@@ -4393,6 +4402,8 @@
             firebase.firestore().collection('announcements').doc('current').onSnapshot(function (snap) {
               if (!snap || !snap.exists) return;
               const data = snap.data() || {};
+              // Lưu thông báo cố định; không mở cửa sổ thứ hai khi Firestore cập nhật.
+              window.currentManualAnnouncementData = data;
               if (data.active !== true || !data.message) return;
               if (typeof shouldSkipAnnouncementsToday === 'function' && shouldSkipAnnouncementsToday()) return;
 
@@ -4402,10 +4413,10 @@
                 return;
               }
 
+              // Không tự bật modal ở đây: startup modal sẽ ghép phần cố định và ngày giỗ
+              // thành một cửa sổ duy nhất, tránh hai lần mở đè nhau do lệch thời điểm tải.
               const key = String(data.updatedAt || '') + '|' + String(data.title || '') + '|' + String(data.message || '');
-              if (key === lastShownKey) return;
               lastShownKey = key;
-              renderManualAnnouncement(data.title, String(data.message));
             }, function () {});
           } catch (e) {}
         }, 800);
