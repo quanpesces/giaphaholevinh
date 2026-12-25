@@ -4085,6 +4085,14 @@
           firebase.initializeApp(firebaseConfig);
         }
         const db = firebase.firestore();
+        // Bật bộ nhớ đệm Firestore trên thiết bị Android để đọc dữ liệu đã tải
+        // trước đó khi mất mạng. Dữ liệu giao diện vẫn được lưu riêng trong localStorage.
+        if (typeof db.enablePersistence === 'function') {
+          db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
+            // Có thể đã bật persistence hoặc WebView không hỗ trợ; vẫn dùng localStorage.
+            console.warn('[Firestore Cache] Không bật được persistence:', err && err.code ? err.code : err);
+          });
+        }
         const auth = typeof firebase.auth === 'function' ? firebase.auth() : null;
         // Chỉ giữ phiên Firebase trong phiên tab hiện tại; đóng tab/thoát phiên sẽ yêu cầu đăng nhập lại.
         const authPersistenceReady = auth && firebase.auth.Auth && firebase.auth.Auth.Persistence
