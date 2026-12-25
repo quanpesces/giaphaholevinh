@@ -3280,15 +3280,38 @@
       });
 
       (appState.banquet || []).forEach(row => {
-        if (row.name.toLowerCase().includes(q) || (row.father || '').toLowerCase().includes(q)) {
-          results.push({ type: 'banquet', name: row.name, father: row.father });
+        const searchable = [row.name, row.father, row.note, row.address, row.role].filter(Boolean).join(' ').toLowerCase();
+        if (searchable.includes(q)) {
+          results.push({ type: 'banquet', name: row.name || 'Cỗ họ', father: row.father, detail: [row.father, row.note, row.address, row.role].filter(Boolean).join(' • ') });
         }
       });
+
+      // Tìm trong các nội dung khác của ứng dụng: thông báo, việc họ, thông tin tổ tiên,
+      // chân trang, bảng công tiến và các nội dung/phân công đã nhập.
+      const stripHtml = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+      const addContentHit = (label, value, category) => {
+        const textValue = stripHtml(value);
+        if (textValue && textValue.toLowerCase().includes(q)) {
+          results.push({ type: 'content', name: label, detail: textValue.slice(0, 240), category: category || 'Nội dung ứng dụng' });
+        }
+      };
+      (appState.announcements || []).forEach(item => {
+        addContentHit(item.title || 'Thông báo', [item.title, item.date, item.content, item.branch].filter(Boolean).join(' • '), 'Thông báo');
+      });
+      const ancestors = appState.ancestors || {};
+      Object.entries(ancestors).forEach(([key, value]) => addContentHit(({grandfatherName:'Cụ tổ ông',grandfatherDeath:'Ngày giỗ cụ tổ ông',grandmotherName:'Cụ tổ bà',grandmotherDeath:'Ngày giỗ cụ tổ bà',grandfatherPosition:'Vai vế cụ tổ ông',grandmotherPosition:'Vai vế cụ tổ bà'})[key] || 'Thông tin tổ tiên', value, 'Tổ tiên'));
+      addContentHit('Nội dung việc họ', appState.affairsHtml || '', 'Việc họ');
+      addContentHit('Chân trang gia phả', appState.creditFooter && appState.creditFooter.text, 'Thông tin ứng dụng');
+      (appState.contributions || []).forEach(row => addContentHit(row.name || 'Bảng vàng công tiến', Object.values(row || {}).filter(v => typeof v === 'string' || typeof v === 'number').join(' • '), 'Bảng vàng công tiến'));
+      (appState.affairRoles || []).forEach(role => addContentHit(role.name || 'Phân công việc họ', [role.name, ...(role.members || []).map(m => typeof m === 'string' ? m : Object.values(m || {}).join(' '))].join(' • '), 'Phân công việc họ'));
 
       if (results.length === 0) {
         box.innerHTML = '<div class="px-4 py-3 text-[12.5px] text-[#7a6450] italic">Không tìm thấy kết quả phù hợp.</div>';
       } else {
         box.innerHTML = results.slice(0, 12).map(r => {
+          if (r.type === 'content') {
+            return `<div class="px-4 py-2.5 border-b border-cream-border last:border-none"><div class="flex items-center justify-between gap-2"><span class="text-[12.5px] font-semibold text-[#2d1a10]">${escapeAlbumText(r.name)}</span><span class="text-[10px] font-bold text-crimson shrink-0">${escapeAlbumText(r.category)}</span></div><div class="mt-1 text-[11px] text-[#5c4632]">${escapeAlbumText(r.detail)}</div></div>`;
+          }
           if (r.type === 'tree') {
             const metaParts = [];
             if (r.birth) metaParts.push(`Sinh: ${r.birth}`);
@@ -3735,10 +3758,12 @@
           address: node.address || ''
         }));
 
-        // Không hiển thị khoảng năm sinh–năm mất của các cụ trên nút cây; chỉ giữ ngày giỗ nếu có.
+        // Hiển thị năm sinh và ngày giỗ riêng biệt; không ghép thành khoảng năm sinh–năm mất.
+        const birthYearForDisplay = node.birthYear || node.birthDate || (node.life ? String(node.life).split('-')[0].trim() : '');
+        const deathCalendarLabel = node.deathCalendar === 'DL' ? 'DL' : 'ÂL';
         const lifeLine = isRoot
-          ? (node.death ? `<div class="text-[10px] text-[#6d5947] mt-0.5">ngày giỗ: ${node.death}</div>` : '')
-          : (node.birthYear ? `<div class="text-[9.5px] text-[#6d5947] mt-0.5">${node.birthYear}</div>` : '');
+          ? `<div class="text-[10px] text-[#6d5947] mt-0.5">${birthYearForDisplay ? `Sinh năm: ${birthYearForDisplay}` : ''}${birthYearForDisplay && node.death ? ' • ' : ''}${node.death ? `Ngày giỗ: ${node.death} ${deathCalendarLabel}` : ''}</div>`
+          : (birthYearForDisplay ? `<div class="text-[9.5px] text-[#6d5947] mt-0.5">${birthYearForDisplay}</div>` : '');
 
         return `
           <div class="inline-flex flex-col items-center relative" data-node-id="${node.id}">
