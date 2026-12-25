@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ho-le-vinh-v7';
+const CACHE_NAME = 'ho-le-vinh-v8';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -12,13 +12,19 @@ const FIREBASE_SDKS = [
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'
 ];
+// Tailwind chạy từ CDN để tạo phần lớn giao diện; phải lưu cả file này,
+// nếu không khi mất mạng các lớp kích thước/bố cục biến mất (ví dụ kính lúp phóng to).
+const UI_CDN_ASSETS = [
+  'https://cdn.tailwindcss.com'
+];
+const REMOTE_ASSETS = FIREBASE_SDKS.concat(UI_CDN_ASSETS);
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(ASSETS_TO_CACHE).catch(() => {});
     // Lưu trước các SDK Firebase khi đang có mạng để hỗ trợ mở app offline.
-    await Promise.all(FIREBASE_SDKS.map(async (url) => {
+    await Promise.all(REMOTE_ASSETS.map(async (url) => {
       try {
         const response = await fetch(url, { mode: 'cors', cache: 'reload' });
         if (response && response.ok) await cache.put(url, response);
@@ -40,8 +46,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  const isFirebaseSdk = FIREBASE_SDKS.includes(url.href);
-  if (isFirebaseSdk) {
+  const isRemoteAsset = REMOTE_ASSETS.includes(url.href);
+  if (isRemoteAsset) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
@@ -52,7 +58,7 @@ self.addEventListener('fetch', (event) => {
         }
       } catch (_) {}
       return (await cache.match(event.request)) ||
-        new Response('', { status: 503, statusText: 'Firebase SDK unavailable offline' });
+        new Response('', { status: 503, statusText: 'Required app script unavailable offline' });
     })());
     return;
   }
