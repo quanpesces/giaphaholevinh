@@ -2001,7 +2001,8 @@
         const dateSuffix = announcement.date ? ` (${announcement.date}${announcement.calendar ? ' ' + announcement.calendar : ''})` : '';
         const title = `${isDeath ? '🕯️' : '📢'} ${announcement.title || 'Thông báo Họ Lê Vinh'}${dateSuffix}`;
         const message = announcement.content || 'Thông báo mới từ dòng họ Lê Vinh.';
-        await db.collection('announcements').doc('current').set({
+        const announcementId = String(announcement.id || ('a_' + Date.now()));
+        await db.collection('announcements').doc('latestSent').set({
           active: true,
           type: announcement.type || 'affair',
           branch: isDeath ? (announcement.branch || 'all') : 'all',
@@ -2009,9 +2010,11 @@
           message: message,
           date: announcement.date || '',
           calendar: announcement.calendar || '',
-          announcementId: announcement.id || ('a_' + Date.now()),
+          announcementId: announcementId,
           updatedAt: Date.now()
         });
+        // Đánh dấu đã xem trên chính máy quản trị viên để không tự bật lại thông báo vừa gửi.
+        try { localStorage.setItem('hoLeVinhSeenSentAnnouncement_' + announcementId, '1'); } catch (e) {}
         return { sent: true };
       } catch (err) {
         console.error('[Announcement] Lỗi gửi lên Firestore:', err);
@@ -3222,6 +3225,11 @@
       try { return localStorage.getItem(getAnnouncementSkipTodayKey()) === '1'; } catch (e) { return false; }
     }
 
+    window.markSentAnnouncementSeen = function (announcementId) {
+      try { localStorage.setItem('hoLeVinhSeenSentAnnouncement_' + String(announcementId || ''), '1'); } catch (e) {}
+      if (typeof closeModal === 'function') closeModal();
+    };
+
     // Bảng thông báo nội bộ, không dùng quyền thông báo của hệ điều hành.
     window.openStartupAnnouncementsModal = function openStartupAnnouncementsModal() {
       if (shouldSkipAnnouncementsToday()) return;
@@ -3229,9 +3237,14 @@
         const frame = document.getElementById('appFrame');
         if (frame && getComputedStyle(frame).visibility === 'hidden') return;
       } catch (e) {}
-      // Cửa sổ khi mở app luôn hiển thị thông báo việc họ được ghim vĩnh viễn
-      // cùng danh sách ngày giỗ sắp tới; không để thông báo vừa bấm Gửi thay thế nội dung này.
-      openAnnouncementsDetailModal();
+      // Cửa sổ mở app luôn lấy thông báo cố định riêng từ Firestore,
+      // kèm danh sách ngày giỗ; thông báo gửi thành viên dùng tài liệu latestSent riêng.
+      const fixed = window.currentManualAnnouncementData;
+      if (fixed && fixed.active === true && fixed.message && typeof window.showManualAnnouncementModal === 'function') {
+        window.showManualAnnouncementModal(fixed.title || 'Thông báo Họ Lê Vinh', String(fixed.message));
+      } else {
+        openAnnouncementsDetailModal();
+      }
     }
 
     // Năm Cỗ họ chỉ chuyển sang năm kế tiếp sau 12:00 trưa ngày 15 tháng Chạp âm lịch.
@@ -4433,24 +4446,31 @@
         setTimeout(function () {
           if (!window.firebase || !firebase.apps || !firebase.apps.length) return;
           try {
-            firebase.firestore().collection('announcements').doc('current').onSnapshot(function (snap) {
+            const db = firebase.firestore();
+            db.collection('announcements').doc('current').onSnapshot(function (snap) {
+              if (!snap || !snap.exists) return;
+              // Đây là thông báo cố định; giữ riêng, không bị nút Gửi ghi đè.
+              window.currentManualAnnouncementData = snap.data() || {};
+            }, function () {});
+
+            db.collection('announcements').doc('latestSent').onSnapshot(function (snap) {
               if (!snap || !snap.exists) return;
               const data = snap.data() || {};
-              // Lưu thông báo cố định; không mở cửa sổ thứ hai khi Firestore cập nhật.
-              window.currentManualAnnouncementData = data;
-              if (data.active !== true || !data.message) return;
-              if (typeof shouldSkipAnnouncementsToday === 'function' && shouldSkipAnnouncementsToday()) return;
-
-              // Nếu là báo giỗ theo chi riêng, chỉ hiện cho máy thuộc chi đó (hoặc chọn tất cả)
+              if (data.active !== true || !data.message || !data.announcementId) return;
               const userBranch = (window.appState && appState.notifyBranch) ? appState.notifyBranch : 'all';
-              if (data.type === 'death' && data.branch && data.branch !== 'all' && userBranch !== 'all' && data.branch !== userBranch) {
-                return;
-              }
-
-              // Không tự bật modal ở đây: startup modal sẽ ghép phần cố định và ngày giỗ
-              // thành một cửa sổ duy nhất, tránh hai lần mở đè nhau do lệch thời điểm tải.
-              const key = String(data.updatedAt || '') + '|' + String(data.title || '') + '|' + String(data.message || '');
+              if (data.type === 'death' && data.branch && data.branch !== 'all' && userBranch !== 'all' && data.branch !== userBranch) return;
+              const key = String(data.announcementId);
+              let alreadySeen = false;
+              try { alreadySeen = localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + key) === '1'; } catch (e) {}
+              if (alreadySeen || key === lastShownKey) return;
               lastShownKey = key;
+              // Khi app đang mở thì hiện ngay; nếu app đóng/mất mạng, sẽ hiện khi mở lại.
+              const show = function () {
+                if (typeof openModal !== 'function') return;
+                const safeId = key.replace(/[^a-zA-Z0-9_-]/g, '');
+                openModal('Thông báo mới từ dòng họ', `<div class="space-y-3"><p class="font-bold text-crimson">${escapeAlbumText(data.title || 'Thông báo Họ Lê Vinh')}</p><div class="max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#5c4632]">${escapeAlbumText(data.message)}</div><button type="button" onclick="markSentAnnouncementSeen('${safeId}')" class="w-full rounded-lg bg-[#74151c] text-white font-semibold py-2">Đã đọc / Đóng</button></div>`);
+              };
+              if (document.readyState === 'complete') show(); else window.addEventListener('load', show, { once: true });
             }, function () {});
           } catch (e) {}
         }, 800);
