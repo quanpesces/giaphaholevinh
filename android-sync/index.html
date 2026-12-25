@@ -3118,7 +3118,7 @@
     }
 
     function openAnnouncementItemDetail(announcementId) {
-      const item = (appState.announcements || []).find(a => String(a.id) === String(announcementId));
+      const item = getFilteredAnnouncements().find(a => String(a.id) === String(announcementId)) || (appState.announcements || []).find(a => String(a.id) === String(announcementId));
       if (!item) return;
       openModal('Thông báo việc toàn họ', `
         <div class="space-y-2">
