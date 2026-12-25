@@ -3232,24 +3232,10 @@
 
     // Bảng thông báo nội bộ, không dùng quyền thông báo của hệ điều hành.
     window.openStartupAnnouncementsModal = function openStartupAnnouncementsModal() {
-      if (shouldSkipAnnouncementsToday()) return;
-      try {
-        const frame = document.getElementById('appFrame');
-        if (frame && getComputedStyle(frame).visibility === 'hidden') return;
-      } catch (e) {}
-      // Luôn dùng cùng một giao diện thông báo khi mở app, kể cả khi Firestore
-      // chưa trả dữ liệu thông báo quan trọng; tránh lúc cũ lúc mới do lệch thời điểm tải.
-      const fixed = window.currentManualAnnouncementData || {};
-      if (typeof window.showManualAnnouncementModal === 'function') {
-        window.showManualAnnouncementModal(
-          fixed.active === true && fixed.title ? fixed.title : 'Thông báo Họ Lê Vinh',
-          fixed.active === true && fixed.message ? String(fixed.message) : ''
-        );
-      } else {
-        openAnnouncementsDetailModal();
-      }
+      // Không tự hiện thông báo cố định hoặc ngày giỗ khi mở app.
+      // Chỉ hiển thị thông báo do quản trị viên gửi qua latestSent.
+      return;
     }
-
     // Năm Cỗ họ chỉ chuyển sang năm kế tiếp sau 12:00 trưa ngày 15 tháng Chạp âm lịch.
     // Trước thời điểm đó, giữ năm âm lịch hiện tại làm năm Cỗ họ.
     function getBanquetYear(now = new Date()) {
@@ -4403,36 +4389,20 @@
       }
 
       function renderManualAnnouncement(title, message, sentAnnouncementId) {
-        // Chỉ dùng MỘT cửa sổ thông báo: phần trên là thông báo quan trọng,
-        // phần dưới là danh sách ngày giỗ; không tạo overlay thứ hai chồng lên.
-        const deathItems = (typeof getFilteredAnnouncements === 'function' ? getFilteredAnnouncements() : [])
-          .filter(item => item.type === 'death');
-        const deathHtml = deathItems.length
-          ? deathItems.map(item => `
-              <div style="padding:10px 0;border-bottom:1px solid #eadcc6;">
-                <div style="font-size:11px;font-weight:700;color:#6b0b0e;">🕯️ Ngày giỗ · ${String(item.date || '')}</div>
-                <div style="font-weight:700;margin-top:3px;">${escapeAlbumText(item.title || 'Ngày giỗ')}</div>
-                <div style="font-size:12px;line-height:1.45;margin-top:3px;white-space:pre-wrap;">${escapeAlbumText(item.content || '')}</div>
-              </div>`).join('')
-          : '<p style="font-size:12px;color:#806b58;font-style:italic;">Hiện chưa có ngày giỗ sắp tới.</p>';
+        const safeTitle = escapeAlbumText(title || 'Thông báo từ quản trị viên');
+        const safeMessage = escapeAlbumText(message || '');
+        const safeId = String(sentAnnouncementId || '').replace(/[^a-zA-Z0-9_-]/g, '');
         const body = `
-          <div style="max-height:68vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:2px;">
-          <section style="padding:12px;border:1px solid #d4a138;border-radius:12px;background:#fffaf0;">
-            <div style="font-size:11px;font-weight:700;color:#6b0b0e;margin-bottom:5px;">📢 THÔNG BÁO QUAN TRỌNG</div>
-            <button type="button" onclick="openStartupPinnedNoticeDetail()" style="display:block;width:100%;text-align:left;font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#5c4632;" title="Bấm để xem toàn bộ nội dung">📢 ${escapeAlbumText([title || 'Thông báo Họ Lê Vinh', message || ''].filter(Boolean).join(' — '))}</button>
-            <div style="font-size:10.5px;color:#806b58;margin-top:5px;">Bấm vào thông báo để đọc đầy đủ nội dung.</div>
-          </section>
-          <section style="margin-top:14px;padding:12px;border:1px solid #e6d7c1;border-radius:12px;background:#faf6ee;">
-            <div style="font-size:11px;font-weight:700;color:#6b0b0e;margin-bottom:4px;">🕯️ NGÀY GIỖ SẮP TỚI</div>
-            <div style="max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">${deathHtml}</div>
-          </section>
-          <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;font-weight:600;color:#5c4632;">
-            <input type="checkbox" onchange="setSkipAnnouncementsToday(this.checked)" style="width:16px;height:16px;accent-color:#6b0b0e;">
-            Bỏ qua thông báo trong hôm nay
-          </label>
-          ${sentAnnouncementId ? `<button type="button" onclick="markSentAnnouncementSeen('${String(sentAnnouncementId).replace(/[^a-zA-Z0-9_-]/g, '')}')" style="display:block;width:100%;margin-top:12px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Đã đọc</button>` : ''}
+          <div style="max-height:65vh;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:normal;overflow-wrap:anywhere;">
+            <div style="font-weight:700;color:#6b0b0e;margin-bottom:8px;">${safeTitle}</div>
+            <div style="white-space:pre-wrap;line-height:1.6;font-size:13px;">${safeMessage}</div>
+            <button type="button" onclick="markSentAnnouncementSeen('${safeId}')" style="display:block;width:100%;margin-top:14px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Đã đọc</button>
           </div>`;
-        if (typeof openModal === 'function') openModal('Thông báo Họ Lê Vinh', body);
+        if (typeof openModal === 'function') {
+          openModal('Thông báo từ quản trị viên', body);
+          const closeButton = document.querySelector('#customModal button[aria-label="Đóng thông báo"]');
+          if (closeButton) closeButton.style.display = 'none';
+        }
       }
 
       window.openStartupPinnedNoticeDetail = function () {
