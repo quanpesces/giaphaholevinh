@@ -3237,11 +3237,14 @@
         const frame = document.getElementById('appFrame');
         if (frame && getComputedStyle(frame).visibility === 'hidden') return;
       } catch (e) {}
-      // Cửa sổ mở app luôn lấy thông báo quan trọng riêng từ Firestore,
-      // kèm danh sách ngày giỗ; thông báo gửi thành viên dùng tài liệu latestSent riêng.
-      const fixed = window.currentManualAnnouncementData;
-      if (fixed && fixed.active === true && fixed.message && typeof window.showManualAnnouncementModal === 'function') {
-        window.showManualAnnouncementModal(fixed.title || 'Thông báo Họ Lê Vinh', String(fixed.message));
+      // Luôn dùng cùng một giao diện thông báo khi mở app, kể cả khi Firestore
+      // chưa trả dữ liệu thông báo quan trọng; tránh lúc cũ lúc mới do lệch thời điểm tải.
+      const fixed = window.currentManualAnnouncementData || {};
+      if (typeof window.showManualAnnouncementModal === 'function') {
+        window.showManualAnnouncementModal(
+          fixed.active === true && fixed.title ? fixed.title : 'Thông báo Họ Lê Vinh',
+          fixed.active === true && fixed.message ? String(fixed.message) : ''
+        );
       } else {
         openAnnouncementsDetailModal();
       }
@@ -4399,7 +4402,7 @@
         if (el) el.remove();
       }
 
-      function renderManualAnnouncement(title, message) {
+      function renderManualAnnouncement(title, message, sentAnnouncementId) {
         // Chỉ dùng MỘT cửa sổ thông báo: phần trên là thông báo quan trọng,
         // phần dưới là danh sách ngày giỗ; không tạo overlay thứ hai chồng lên.
         const deathItems = (typeof getFilteredAnnouncements === 'function' ? getFilteredAnnouncements() : [])
@@ -4427,6 +4430,7 @@
             <input type="checkbox" onchange="setSkipAnnouncementsToday(this.checked)" style="width:16px;height:16px;accent-color:#6b0b0e;">
             Bỏ qua thông báo trong hôm nay
           </label>
+          ${sentAnnouncementId ? `<button type="button" onclick="markSentAnnouncementSeen('${String(sentAnnouncementId).replace(/[^a-zA-Z0-9_-]/g, '')}')" style="display:block;width:100%;margin-top:12px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Đã đọc</button>` : ''}
           </div>`;
         if (typeof openModal === 'function') openModal('Thông báo Họ Lê Vinh', body);
       }
@@ -4468,7 +4472,11 @@
               const show = function () {
                 if (typeof openModal !== 'function') return;
                 const safeId = key.replace(/[^a-zA-Z0-9_-]/g, '');
-                openModal('Thông báo mới từ dòng họ', `<div class="space-y-3"><p class="font-bold text-crimson">${escapeAlbumText(data.title || 'Thông báo Họ Lê Vinh')}</p><div class="max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#5c4632]">${escapeAlbumText(data.message)}</div><button type="button" onclick="markSentAnnouncementSeen('${safeId}')" class="w-full rounded-lg bg-[#74151c] text-white font-semibold py-2">Đã đọc</button></div>`);
+                window.showManualAnnouncementModal(
+                  data.title || 'Thông báo Họ Lê Vinh',
+                  String(data.message || ''),
+                  safeId
+                );
               };
               if (document.readyState === 'complete') show(); else window.addEventListener('load', show, { once: true });
             }, function () {});
