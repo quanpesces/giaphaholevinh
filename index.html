@@ -3065,16 +3065,21 @@
       const sub = appState.notifyBranch || 'all';
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      // Cập nhật ngày trên thông báo giỗ từ dữ liệu gia phả hiện hành, tránh giữ ngày cũ trong bản tin tĩnh.
+      // Thông báo theo chi được liên kết bằng branchKey, không dò tên trong tiêu đề cũ.
+      // Vì vậy đổi tên cụ tổ hoặc đổi ngày giỗ vẫn cập nhật đúng thông báo.
       const currentDeathNotices = (appState.announcements || []).map(item => {
-        if (item.type !== 'death' || !item.title) return item;
-        for (const [branchKey, branch] of Object.entries(appState.branches || {})) {
-          const people = [branch && branch.root, ...((branch && branch.nodes) || [])].filter(Boolean);
-          const person = people.find(p => p.name && item.title.includes(p.name));
-          if (person && person.death) {
-            const calendar = person.deathCalendar === 'DL' ? 'DL' : 'ÂL';
-            return { ...item, date: `${person.death} ${calendar}`, branch: branchKey };
-          }
+        if (item.type !== 'death') return item;
+        const branchKey = item.branch;
+        const branch = branchKey && branchKey !== 'all' ? (appState.branches || {})[branchKey] : null;
+        if (branch && branch.root) {
+          const person = branch.root;
+          if (!person.death) return { ...item, title: `Giỗ ${person.name || ''} (${branch.title || branchKey})`, date: '' };
+          const calendar = person.deathCalendar === 'DL' ? 'DL' : 'ÂL';
+          return { ...item, title: `Giỗ ${person.name || ''} (${branch.title || branchKey})`, date: `${person.death} ${calendar}`, content: `Thông báo con cháu ${branch.title || branchKey} tập trung dâng hương tưởng niệm ${person.name || 'cụ tổ'}.` };
+        }
+        if (branchKey === 'all' && item.id === 'a2' && appState.ancestors) {
+          const a = appState.ancestors;
+          return { ...item, title: `Giỗ Cụ Tổ Ông ${a.grandfatherName || ''} & Bà ${a.grandmotherName || ''}`, date: `${a.grandfatherDeath || ''} ÂL`, content: 'Ngày giỗ Tổ chung toàn dòng họ tại Nhà thờ họ Lê Vinh.' };
         }
         return item;
       });
