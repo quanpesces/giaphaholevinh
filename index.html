@@ -3716,8 +3716,9 @@
           address: node.address || ''
         }));
 
+        // Không hiển thị khoảng năm sinh–năm mất của các cụ trên nút cây; chỉ giữ ngày giỗ nếu có.
         const lifeLine = isRoot
-          ? `<div class="text-[10px] text-[#6d5947] mt-0.5">${node.life ? `(${node.life})` : ''}${node.death ? ` ngày giỗ: ${node.death}` : ''}</div>`
+          ? (node.death ? `<div class="text-[10px] text-[#6d5947] mt-0.5">ngày giỗ: ${node.death}</div>` : '')
           : (node.birthYear ? `<div class="text-[9.5px] text-[#6d5947] mt-0.5">${node.birthYear}</div>` : '');
 
         return `
