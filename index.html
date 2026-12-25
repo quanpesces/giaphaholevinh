@@ -2001,7 +2001,7 @@
         const dateSuffix = announcement.date ? ` (${announcement.date}${announcement.calendar ? ' ' + announcement.calendar : ''})` : '';
         const title = `${isDeath ? '🕯️' : '📢'} ${announcement.title || 'Thông báo Họ Lê Vinh'}${dateSuffix}`;
         const message = announcement.content || 'Thông báo mới từ dòng họ Lê Vinh.';
-        const announcementId = String(announcement.id || ('a_' + Date.now()));
+        const announcementId = String(announcement.id || 'a') + '_send_' + Date.now();
         await db.collection('announcements').doc('latestSent').set({
           active: true,
           type: announcement.type || 'affair',
@@ -4468,14 +4468,10 @@
               window.currentManualAnnouncementData = snap.data() || {};
             }, function () {});
 
-            // Bỏ qua snapshot đầu tiên khi mở app để không tự bật lại thông báo cũ.
-            // Chỉ hiện khi tài liệu latestSent thay đổi sau khi app đã mở.
-            let latestSentInitialSnapshotHandled = false;
+            // Đọc cả thông báo đã gửi gần nhất khi thành viên mở app,
+            // để người đang offline hoặc đóng app vẫn nhận được khi quay lại.
+            // Mỗi lần bấm Gửi tạo announcementId mới, nên có thể gửi lại thông báo cũ.
             db.collection('announcements').doc('latestSent').onSnapshot(function (snap) {
-              if (!latestSentInitialSnapshotHandled) {
-                latestSentInitialSnapshotHandled = true;
-                return;
-              }
               if (!snap || !snap.exists) return;
               const data = snap.data() || {};
               if (data.active !== true || !data.message || !data.announcementId) return;
