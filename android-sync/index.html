@@ -180,13 +180,25 @@
     .announcement-fixed-affair {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      width: 100%;
+      min-width: 0;
       flex: 0 0 24px;
       height: 24px;
+      min-height: 24px;
+      max-height: 24px;
       overflow: hidden;
       white-space: nowrap;
       border-bottom: 1px solid rgba(138, 22, 26, 0.12);
+    }
+    .announcement-fixed-affair button {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
     }
     .announcement-death-row {
       flex: 0 0 24px;
@@ -3040,9 +3052,13 @@
       if (affairPinnedEl) {
         const affairs = filtered.filter(item => item.type === 'affair' && (item.branch || 'all') === 'all');
         const pinned = affairs[0]; // Thông báo mới nhất được ghim đứng yên.
+        affairPinnedEl.style.height = '24px';
+        affairPinnedEl.style.minHeight = '24px';
+        affairPinnedEl.style.maxHeight = '24px';
+        affairPinnedEl.style.overflow = 'hidden';
         affairPinnedEl.innerHTML = pinned
-          ? `<button type="button" onclick="openAnnouncementItemDetail('${String(pinned.id).replace(/'/g, '')}')" class="announcement-ticker-title text-left" title="Bấm để xem nội dung">📢 ${escapeAlbumText(pinned.title || '')}</button><span class="shrink-0 text-[10px] font-bold">Toàn họ</span>`
-          : '<span class="font-normal italic text-[#8b625d]">Hiện chưa có thông báo việc toàn họ.</span>';
+          ? `<button type="button" onclick="openAnnouncementItemDetail('${String(pinned.id).replace(/'/g, '')}')" class="w-full h-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-left" title="Bấm để xem toàn bộ thông báo việc họ">📢 <span class="font-bold">${escapeAlbumText(pinned.title || 'Thông báo việc họ')}</span><span class="font-normal"> — ${escapeAlbumText(pinned.content || '')}</span><span class="ml-1 text-[10px] font-bold"> (Bấm để xem chi tiết)</span></button>`
+          : '<span class="block w-full overflow-hidden text-ellipsis whitespace-nowrap font-normal italic text-[#8b625d]">Hiện chưa có thông báo việc toàn họ.</span>';
       }
 
       const announcementListEl = document.getElementById('deathMarqueeTrack');
