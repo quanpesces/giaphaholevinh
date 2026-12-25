@@ -4427,7 +4427,14 @@
               window.currentManualAnnouncementData = snap.data() || {};
             }, function () {});
 
+            // Bỏ qua snapshot đầu tiên khi mở app để không tự bật lại thông báo cũ.
+            // Chỉ hiện khi tài liệu latestSent thay đổi sau khi app đã mở.
+            let latestSentInitialSnapshotHandled = false;
             db.collection('announcements').doc('latestSent').onSnapshot(function (snap) {
+              if (!latestSentInitialSnapshotHandled) {
+                latestSentInitialSnapshotHandled = true;
+                return;
+              }
               if (!snap || !snap.exists) return;
               const data = snap.data() || {};
               if (data.active !== true || !data.message || !data.announcementId) return;
