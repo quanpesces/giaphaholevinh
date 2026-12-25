@@ -370,7 +370,97 @@
       font-size: clamp(7px, 2.5vw, 14px) !important;
       line-height: 1.15;
     }
-  </style>
+  
+    
+    /* Giao diện website máy tính: bỏ khung mô phỏng điện thoại, dùng toàn bộ chiều rộng màn hình. */
+    @media (min-width: 900px) {
+      html, body {
+        width: 100%;
+        min-width: 320px;
+        overflow-x: hidden;
+      }
+      body {
+        background: #faf6ee;
+        background-image: none;
+      }
+      .phone-wrapper {
+        display: block !important;
+        width: 100% !important;
+        min-height: 100vh;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .phone-frame,
+      #appFrame {
+        width: 100% !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        height: auto !important;
+        min-height: 100vh !important;
+        max-height: none !important;
+        margin: 0 auto !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+      }
+      .phone-scroll {
+        width: 100%;
+        max-width: 1440px;
+        min-height: calc(100vh - 90px);
+        margin: 0 auto;
+        overflow: visible !important;
+        flex: 1 1 auto !important;
+        padding-bottom: 48px;
+      }
+      #appFrame > header {
+        position: sticky;
+        top: 0;
+        width: 100%;
+        padding-left: max(28px, calc((100vw - 1380px) / 2)) !important;
+        padding-right: max(28px, calc((100vw - 1380px) / 2)) !important;
+      }
+      #appFrame nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        padding: 12px 24px !important;
+        position: sticky;
+        top: 74px;
+        z-index: 25;
+        background: #faf6ee;
+        border-bottom: 1px solid #e6d8be;
+      }
+      #appFrame nav button {
+        min-width: 120px;
+        padding: 10px 18px !important;
+        font-size: 14px !important;
+      }
+      #screen-home,
+      #screen-tree,
+      #screen-branch,
+      #screen-coho,
+      #screen-affair {
+        padding-left: clamp(20px, 3vw, 48px) !important;
+        padding-right: clamp(20px, 3vw, 48px) !important;
+      }
+      #genealogy-credit-footer {
+        bottom: 0 !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        background: rgba(250, 246, 238, .96) !important;
+        border-top: 1px solid #e6d8be !important;
+        font-size: 12px !important;
+      }
+      body {
+        padding-bottom: 34px !important;
+      }
+      #customModal > div {
+        max-width: min(760px, calc(100vw - 48px));
+      }
+    }
+</style>
 
   <style>
     .contribution-card {
