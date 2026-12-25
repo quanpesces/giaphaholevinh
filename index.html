@@ -3180,13 +3180,13 @@
     }
 
     function getPinnedImportantAffair() {
-      // Lấy trực tiếp thông báo Việc họ toàn họ trong danh sách
-      // "Quản lý Thông báo/Chỉnh sửa thông báo" (appState.announcements).
-      // Đây là nơi addAnnouncement() lưu nội dung mà quản trị viên đã cập nhật.
-      const affairs = (appState.announcements || [])
-        .filter(item => item.type === 'affair' && (item.branch || 'all') === 'all')
-        .filter(item => !item.endDate || item.endDate >= new Date().toISOString().slice(0, 10));
-      return affairs[0] || null;
+      // "Thông báo quan trọng" lấy từ mục Cài đặt > Thông báo
+      // > Quản lý thông báo: dùng thông báo mới nhất trong danh sách quản lý,
+      // không lấy dữ liệu từ màn hình Việc họ/Chỉnh sửa việc họ.
+      const today = new Date().toISOString().slice(0, 10);
+      const notices = (appState.announcements || [])
+        .filter(item => !item.endDate || item.endDate >= today);
+      return notices[0] || null;
     }
 
     function openFixedImportantNoticeDetail() {
