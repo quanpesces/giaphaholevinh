@@ -3171,7 +3171,7 @@
         ? filtered.find(item => String(item.id) === String(announcementId))
         : filtered.find(item => item.type === 'affair' && (item.branch || 'all') === 'all');
       if (!pinned) return;
-      openModal('Thông báo cố định', `
+      openModal('Thông báo quan trọng', `
         <div class="space-y-2">
           <p class="font-bold text-crimson">${escapeAlbumText(pinned.title || 'Thông báo việc họ')}</p>
           <p class="text-[12.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeAlbumText(pinned.content || '')}</p>
@@ -3237,7 +3237,7 @@
         const frame = document.getElementById('appFrame');
         if (frame && getComputedStyle(frame).visibility === 'hidden') return;
       } catch (e) {}
-      // Cửa sổ mở app luôn lấy thông báo cố định riêng từ Firestore,
+      // Cửa sổ mở app luôn lấy thông báo quan trọng riêng từ Firestore,
       // kèm danh sách ngày giỗ; thông báo gửi thành viên dùng tài liệu latestSent riêng.
       const fixed = window.currentManualAnnouncementData;
       if (fixed && fixed.active === true && fixed.message && typeof window.showManualAnnouncementModal === 'function') {
@@ -4400,7 +4400,7 @@
       }
 
       function renderManualAnnouncement(title, message) {
-        // Chỉ dùng MỘT cửa sổ thông báo: phần trên là thông báo cố định,
+        // Chỉ dùng MỘT cửa sổ thông báo: phần trên là thông báo quan trọng,
         // phần dưới là danh sách ngày giỗ; không tạo overlay thứ hai chồng lên.
         const deathItems = (typeof getFilteredAnnouncements === 'function' ? getFilteredAnnouncements() : [])
           .filter(item => item.type === 'death');
@@ -4436,7 +4436,7 @@
         if (typeof openModal === 'function') {
           const safeTitle = escapeAlbumText(data.title || 'Thông báo Họ Lê Vinh');
           const safeMessage = escapeAlbumText(data.message || '');
-          openModal('Thông báo cố định', '<div style="max-height:65vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;"><div style="font-weight:700;color:#6b0b0e;margin-bottom:8px;">' + safeTitle + '</div>' + safeMessage + '</div>');
+          openModal('Thông báo quan trọng', '<div style="max-height:65vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;"><div style="font-weight:700;color:#6b0b0e;margin-bottom:8px;">' + safeTitle + '</div>' + safeMessage + '</div>');
         }
       };
 
@@ -4449,7 +4449,7 @@
             const db = firebase.firestore();
             db.collection('announcements').doc('current').onSnapshot(function (snap) {
               if (!snap || !snap.exists) return;
-              // Đây là thông báo cố định; giữ riêng, không bị nút Gửi ghi đè.
+              // Đây là thông báo quan trọng; giữ riêng, không bị nút Gửi ghi đè.
               window.currentManualAnnouncementData = snap.data() || {};
             }, function () {});
 
