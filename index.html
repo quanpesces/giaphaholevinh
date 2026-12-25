@@ -4355,38 +4355,33 @@
       }
 
       function renderManualAnnouncement(title, message) {
-        closeManualAnnouncement();
-        const overlay = document.createElement('div');
-        overlay.id = OVERLAY_ID;
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:2147483000;';
-        const box = document.createElement('div');
-        box.style.cssText = 'width:100%;max-width:420px;background:#fffdf8;color:#2d1a10;border:2px solid #d4a138;border-radius:16px;padding:20px;box-shadow:0 18px 42px rgba(0,0,0,0.35);';
-        const h = document.createElement('h3');
-        h.textContent = title || 'Thông báo Họ Lê Vinh';
-        h.style.cssText = 'margin:0 0 10px;font-size:18px;font-weight:700;color:#6b0b0e;';
-        const p = document.createElement('p');
-        p.textContent = message;
-        p.style.cssText = 'margin:0 0 16px;font-size:14px;line-height:1.55;white-space:pre-line;';
-        const skipLabel = document.createElement('label');
-        skipLabel.style.cssText = 'display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:12px;font-weight:600;color:#5c4632;';
-        const skipCheck = document.createElement('input');
-        skipCheck.type = 'checkbox';
-        skipCheck.style.cssText = 'width:16px;height:16px;accent-color:#6b0b0e;';
-        skipCheck.addEventListener('change', function () {
-          if (skipCheck.checked && typeof window.setSkipAnnouncementsToday === 'function') window.setSkipAnnouncementsToday(true);
-          if (skipCheck.checked) closeManualAnnouncement();
-        });
-        const skipText = document.createElement('span');
-        skipText.textContent = 'Bỏ qua thông báo trong hôm nay';
-        skipLabel.append(skipCheck, skipText);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = 'Đóng';
-        btn.style.cssText = 'padding:9px 18px;border:0;border-radius:10px;background:#6b0b0e;color:#f7dfa0;font-weight:700;cursor:pointer;';
-        btn.addEventListener('click', closeManualAnnouncement);
-        box.append(h, p, skipLabel, btn);
-        overlay.appendChild(box);
-        document.body.appendChild(overlay);
+        // Chỉ dùng MỘT cửa sổ thông báo: phần trên là thông báo cố định,
+        // phần dưới là danh sách ngày giỗ; không tạo overlay thứ hai chồng lên.
+        const deathItems = (typeof getFilteredAnnouncements === 'function' ? getFilteredAnnouncements() : [])
+          .filter(item => item.type === 'death');
+        const deathHtml = deathItems.length
+          ? deathItems.map(item => `
+              <div style="padding:10px 0;border-bottom:1px solid #eadcc6;">
+                <div style="font-size:11px;font-weight:700;color:#6b0b0e;">🕯️ Ngày giỗ · ${String(item.date || '')}</div>
+                <div style="font-weight:700;margin-top:3px;">${escapeAlbumText(item.title || 'Ngày giỗ')}</div>
+                <div style="font-size:12px;line-height:1.45;margin-top:3px;white-space:pre-wrap;">${escapeAlbumText(item.content || '')}</div>
+              </div>`).join('')
+          : '<p style="font-size:12px;color:#806b58;font-style:italic;">Hiện chưa có ngày giỗ sắp tới.</p>';
+        const body = `
+          <section style="padding:12px;border:1px solid #d4a138;border-radius:12px;background:#fffaf0;">
+            <div style="font-size:11px;font-weight:700;color:#6b0b0e;margin-bottom:5px;">📢 THÔNG BÁO CỐ ĐỊNH</div>
+            <div style="font-weight:700;margin-bottom:6px;">${escapeAlbumText(title || 'Thông báo Họ Lê Vinh')}</div>
+            <div style="font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeAlbumText(message || '')}</div>
+          </section>
+          <section style="margin-top:14px;padding:12px;border:1px solid #e6d7c1;border-radius:12px;background:#faf6ee;">
+            <div style="font-size:11px;font-weight:700;color:#6b0b0e;margin-bottom:4px;">🕯️ NGÀY GIỖ SẮP TỚI</div>
+            <div style="max-height:32vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">${deathHtml}</div>
+          </section>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;font-weight:600;color:#5c4632;">
+            <input type="checkbox" onchange="setSkipAnnouncementsToday(this.checked)" style="width:16px;height:16px;accent-color:#6b0b0e;">
+            Bỏ qua thông báo trong hôm nay
+          </label>`;
+        if (typeof openModal === 'function') openModal('Thông báo Họ Lê Vinh', body);
       }
 
       window.showManualAnnouncementModal = renderManualAnnouncement;
