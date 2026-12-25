@@ -1908,6 +1908,26 @@
       }
     }
 
+    function getAnnouncementAdminDisplay(a) {
+      const display = { ...a };
+      if (a.type === 'death' && a.branch && a.branch !== 'all') {
+        const branch = (appState.branches || {})[a.branch];
+        if (branch && branch.root) {
+          const root = branch.root;
+          display.title = 'Giỗ ' + (root.name || '') + ' (' + (branch.title || a.branch) + ')';
+          display.date = root.death || '';
+          display.calendar = root.deathCalendar === 'DL' ? 'DL' : 'ÂL';
+          display.content = 'Thông báo con cháu ' + (branch.title || a.branch) + ' tập trung dâng hương tưởng niệm ' + (root.name || 'cụ tổ') + '.';
+        }
+      } else if (a.type === 'death' && a.branch === 'all' && a.id === 'a2' && appState.ancestors) {
+        const anc = appState.ancestors;
+        display.title = 'Giỗ Cụ Tổ Ông ' + (anc.grandfatherName || '') + ' & Bà ' + (anc.grandmotherName || '');
+        display.date = anc.grandfatherDeath || '';
+        display.calendar = 'ÂL';
+        display.content = 'Ngày giỗ Tổ chung toàn dòng họ tại Nhà thờ họ Lê Vinh.';
+      }
+      return display;
+    }
     function openEditAnnouncementsModal() {
       openModal(
         'Quản lý Thông báo',
@@ -1939,15 +1959,15 @@
           <textarea id="newAnnContent" rows="2" placeholder="Nội dung thông báo..." class="w-full p-2 border border-gold/70 rounded-lg bg-white"></textarea>
           <button onclick="addAnnouncement()" class="w-full gold-gradient text-[#3b1e03] font-bold py-2 rounded-lg shadow">Gửi thông báo &amp; Cập nhật ra Trang chủ</button>
           <div class="max-h-36 overflow-y-auto space-y-1.5 pt-2 border-t border-cream-border">
-            ${appState.announcements.map((a, idx) => `
+            ${appState.announcements.map((a, idx) => { const display = getAnnouncementAdminDisplay(a); return `
               <div class="flex items-center justify-between bg-[#faf4e8] p-2 rounded-lg gap-2">
                 <div class="min-w-0">
-                  <p class="truncate text-[11.5px] font-semibold">${escapeAlbumText(a.title || 'Chưa có tiêu đề')}</p>
-                  <p class="text-[10px] text-[#806b58]">${a.type === 'death' ? '🕯️ Ngày giỗ' : '📢 Việc họ'}${a.type === 'affair' ? (a.endDate ? ' • Kết thúc: ' + a.endDate : ' • Ghim vĩnh viễn') : (a.date ? ' • ' + escapeAlbumText(a.date) : '')}</p>
+                  <p class="truncate text-[11.5px] font-semibold">${escapeAlbumText(display.title || 'Chưa có tiêu đề')}</p>
+                  <p class="text-[10px] text-[#806b58]">${display.type === 'death' ? '🕯️ Ngày giỗ' : '📢 Việc họ'}${display.type === 'affair' ? (display.endDate ? ' • Kết thúc: ' + display.endDate : ' • Ghim vĩnh viễn') : (display.date ? ' • ' + escapeAlbumText(display.date) + (display.calendar ? ' ' + escapeAlbumText(display.calendar) : '') : '')}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0"><button onclick="sendAnnouncementNow(${idx})" class="text-crimson font-bold text-xs">Gửi</button><button onclick="deleteAnnouncement(${idx})" class="text-red-600 font-bold text-xs">Xóa</button></div>
               </div>
-            `).join('')}
+            `; }).join('')}
           </div>
         </div>`
       );
