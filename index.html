@@ -2655,6 +2655,7 @@
 
       saveAppState();
       closeModal();
+      renderAnnouncements();
       renderAffairs();
       renderFamilyContactSettings();
       renderBranchTree(branchKey, newName, { preserveView: true, focusNodeId: memberId });
@@ -3064,8 +3065,21 @@
       const sub = appState.notifyBranch || 'all';
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      // Cập nhật ngày trên thông báo giỗ từ dữ liệu gia phả hiện hành, tránh giữ ngày cũ trong bản tin tĩnh.
+      const currentDeathNotices = (appState.announcements || []).map(item => {
+        if (item.type !== 'death' || !item.title) return item;
+        for (const [branchKey, branch] of Object.entries(appState.branches || {})) {
+          const people = [branch && branch.root, ...((branch && branch.nodes) || [])].filter(Boolean);
+          const person = people.find(p => p.name && item.title.includes(p.name));
+          if (person && person.death) {
+            const calendar = person.deathCalendar === 'DL' ? 'DL' : 'ÂL';
+            return { ...item, date: `${person.death} ${calendar}`, branch: branchKey };
+          }
+        }
+        return item;
+      });
 
-      return (appState.announcements || []).filter(item => {
+      return currentDeathNotices.filter(item => {
         if (item.type === 'affair') {
           // Không nhập ngày kết thúc = ghim vĩnh viễn; có ngày kết thúc thì tự ẩn sau ngày đó.
           if (item.endDate) {
