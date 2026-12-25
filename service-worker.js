@@ -1,9 +1,16 @@
-const CACHE_NAME = 'ho-le-vinh-v6';
+const CACHE_NAME = 'ho-le-vinh-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon-ho-le-vinh.svg'
+];
+
+// Firebase SDK cần có sẵn để app vẫn khởi tạo được khi mất mạng.
+const FIREBASE_SDKS = [
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -25,6 +32,22 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  const isFirebaseSdk = FIREBASE_SDKS.includes(url.href);
+  if (isFirebaseSdk) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(event.request);
+        if (response && response.ok) {
+          cache.put(event.request, response.clone()).catch(() => {});
+          return response;
+        }
+      } catch (_) {}
+      return (await cache.match(event.request)) ||
+        new Response('', { status: 503, statusText: 'Firebase SDK unavailable offline' });
+    })());
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   const isAppDocument = event.request.mode === 'navigate' ||
     url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
