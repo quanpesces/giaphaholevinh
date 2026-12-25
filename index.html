@@ -3180,13 +3180,13 @@
     }
 
     function getPinnedImportantAffair() {
-      // Nội dung phần "Thông báo quan trọng" lấy từ mục Chỉnh sửa thông báo
-      // được lưu riêng trong Firestore announcements/current.
-      const data = window.currentManualAnnouncementData || {};
-      const title = String(data.title || '').trim();
-      const content = String(data.message || data.content || '').trim();
-      if (!title && !content) return null;
-      return { title: title || 'Thông báo quan trọng', content };
+      // Lấy trực tiếp thông báo Việc họ toàn họ trong danh sách
+      // "Quản lý Thông báo/Chỉnh sửa thông báo" (appState.announcements).
+      // Đây là nơi addAnnouncement() lưu nội dung mà quản trị viên đã cập nhật.
+      const affairs = (appState.announcements || [])
+        .filter(item => item.type === 'affair' && (item.branch || 'all') === 'all')
+        .filter(item => !item.endDate || item.endDate >= new Date().toISOString().slice(0, 10));
+      return affairs[0] || null;
     }
 
     function openFixedImportantNoticeDetail() {
