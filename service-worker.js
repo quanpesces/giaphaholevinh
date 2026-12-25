@@ -14,9 +14,17 @@ const FIREBASE_SDKS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE)).catch(() => {})
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(ASSETS_TO_CACHE).catch(() => {});
+    // Lưu trước các SDK Firebase khi đang có mạng để hỗ trợ mở app offline.
+    await Promise.all(FIREBASE_SDKS.map(async (url) => {
+      try {
+        const response = await fetch(url, { mode: 'cors', cache: 'reload' });
+        if (response && response.ok) await cache.put(url, response);
+      } catch (_) {}
+    }));
+  })());
   self.skipWaiting();
 });
 
