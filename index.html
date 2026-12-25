@@ -3179,32 +3179,32 @@
         </div>`);
     }
 
+    function getPinnedImportantAffair() {
+      const affairs = getFilteredAnnouncements().filter(item =>
+        item.type === 'affair' && (item.branch || 'all') === 'all'
+      );
+      return affairs[0] || null;
+    }
+
     function openFixedImportantNoticeDetail() {
-      const fixed = window.currentManualAnnouncementData || {};
-      const title = fixed.title || 'Thông báo quan trọng';
-      const message = fixed.message || '';
-      if (!message) return;
-      openModal('Thông báo quan trọng', `
-        <div style="max-height:70vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;">
-          <div style="font-weight:700;color:#74151c;margin-bottom:8px;">${escapeAlbumText(title)}</div>
-          <div>${escapeAlbumText(String(message))}</div>
-        </div>`);
+      const pinned = getPinnedImportantAffair();
+      if (!pinned) return;
+      openPinnedAnnouncementDetail(pinned.id);
     }
 
     function openAnnouncementsDetailModal() {
       const filtered = getFilteredAnnouncements().filter(item => item.type === 'death');
-      const fixed = window.currentManualAnnouncementData || {};
-      const hasFixed = fixed.active === true && !!fixed.message;
-      const fixedHtml = hasFixed
+      const pinned = getPinnedImportantAffair();
+      const fixedHtml = pinned
         ? `<button type="button" onclick="openFixedImportantNoticeDetail()" class="block w-full text-left bg-[#fff8e8] border border-[#d9bd80] rounded-xl p-3 mb-3" style="height:126px;min-height:126px;max-height:126px;overflow:hidden;">
             <div class="font-bold text-[#74151c] text-[13px] mb-2">📌 Thông báo quan trọng</div>
-            <div class="font-semibold text-[#74151c] text-[12.5px] mb-1">${escapeAlbumText(fixed.title || 'Thông báo quan trọng')}</div>
-            <div class="text-[12px] text-[#5c4632] leading-relaxed" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;">${escapeAlbumText(String(fixed.message))}</div>
+            <div class="font-semibold text-[#74151c] text-[12.5px] mb-1">${escapeAlbumText(pinned.title || 'Thông báo việc họ')}</div>
+            <div class="text-[12px] text-[#5c4632] leading-relaxed" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;">${escapeAlbumText(String(pinned.content || ''))}</div>
             <div class="text-[10.5px] text-[#806b58] mt-1">Chạm để xem chi tiết</div>
           </button>`
         : `<div class="bg-[#fff8e8] border border-[#d9bd80] rounded-xl p-3 mb-3" style="height:92px;min-height:92px;">
             <div class="font-bold text-[#74151c] text-[13px] mb-2">📌 Thông báo quan trọng</div>
-            <div class="text-[12px] text-[#806b58] italic">Hiện chưa có thông báo quan trọng.</div>
+            <div class="text-[12px] text-[#806b58] italic">Hiện chưa có thông báo việc họ được ghim.</div>
           </div>`;
       const deathHtml = filtered.length === 0
         ? '<p class="text-[12.5px] text-[#7a6450] italic text-center py-4">Hiện chưa có ngày giỗ sắp tới.</p>'
