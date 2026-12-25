@@ -4468,7 +4468,7 @@
               const show = function () {
                 if (typeof openModal !== 'function') return;
                 const safeId = key.replace(/[^a-zA-Z0-9_-]/g, '');
-                openModal('Thông báo mới từ dòng họ', `<div class="space-y-3"><p class="font-bold text-crimson">${escapeAlbumText(data.title || 'Thông báo Họ Lê Vinh')}</p><div class="max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#5c4632]">${escapeAlbumText(data.message)}</div><button type="button" onclick="markSentAnnouncementSeen('${safeId}')" class="w-full rounded-lg bg-[#74151c] text-white font-semibold py-2">Đã đọc / Đóng</button></div>`);
+                openModal('Thông báo mới từ dòng họ', `<div class="space-y-3"><p class="font-bold text-crimson">${escapeAlbumText(data.title || 'Thông báo Họ Lê Vinh')}</p><div class="max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#5c4632]">${escapeAlbumText(data.message)}</div><button type="button" onclick="markSentAnnouncementSeen('${safeId}')" class="w-full rounded-lg bg-[#74151c] text-white font-semibold py-2">Đã đọc</button></div>`);
               };
               if (document.readyState === 'complete') show(); else window.addEventListener('load', show, { once: true });
             }, function () {});
