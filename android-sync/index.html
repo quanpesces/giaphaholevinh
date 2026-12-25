@@ -2058,7 +2058,7 @@
       if (!item) return;
       dispatchAnnouncementNotification(item).then((res) => {
         if (res && res.sent) {
-          openModal('Đã gửi thông báo', `<p>Đã phát bảng thông báo <strong>${escapeAlbumText(item.title)}</strong> tới các máy thành viên.</p>`);
+          openModal('Đã gửi thông báo', `<div class="space-y-2"><p class="text-[12px] text-[#0f7c46] font-semibold">✅ Đã gửi thông báo này tới các máy thành viên.</p><div class="rounded-lg border border-gold/40 bg-[#faf6ee] p-3 space-y-1"><p class="font-bold text-crimson">${escapeAlbumText(item.title || 'Thông báo Họ Lê Vinh')}</p><p class="text-[12.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeAlbumText(item.content || '')}</p></div></div>`);
         } else {
           openModal('Chưa gửi được thông báo', `<p>Không gửi được lên Firestore. Hãy đăng nhập <strong>Tài khoản Firebase</strong> trong mục Cài đặt rồi bấm Gửi lại.</p>`);
         }
@@ -3229,15 +3229,8 @@
         const frame = document.getElementById('appFrame');
         if (frame && getComputedStyle(frame).visibility === 'hidden') return;
       } catch (e) {}
-      // Luôn chỉ mở một cửa sổ. Thông báo cố định lấy từ Firestore nếu đã tải;
-      // danh sách ngày giỗ nằm ở phần dưới cùng cửa sổ đó.
-      const fixed = window.currentManualAnnouncementData;
-      if (fixed && fixed.active === true && fixed.message) {
-        if (typeof window.showManualAnnouncementModal === 'function') {
-          window.showManualAnnouncementModal(fixed.title || 'Thông báo Họ Lê Vinh', String(fixed.message));
-          return;
-        }
-      }
+      // Cửa sổ khi mở app luôn hiển thị thông báo việc họ được ghim vĩnh viễn
+      // cùng danh sách ngày giỗ sắp tới; không để thông báo vừa bấm Gửi thay thế nội dung này.
       openAnnouncementsDetailModal();
     }
 
