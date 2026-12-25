@@ -2451,6 +2451,13 @@
       const modal = document.getElementById('customModal');
       if (titleEl) titleEl.textContent = title;
       if (bodyEl) bodyEl.innerHTML = htmlContent;
+      // Khôi phục các nút mặc định mỗi khi mở một cửa sổ mới.
+      // Riêng thông báo gửi từ quản trị viên sẽ tự ẩn nút Đóng và nút X
+      // sau khi openModal hoàn tất trong renderManualAnnouncement().
+      const closeButton = modal && modal.querySelector('button[aria-label="Đóng thông báo"]');
+      if (closeButton) closeButton.style.display = '';
+      const footer = modal && modal.querySelector('.sticky.bottom-0');
+      if (footer) footer.style.display = '';
       if (modal) modal.classList.remove('hidden');
     }
 
