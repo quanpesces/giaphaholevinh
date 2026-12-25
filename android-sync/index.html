@@ -717,14 +717,9 @@
             </div>
 
             <div class="mb-2 rounded-lg bg-[#fbecec] border border-crimson/20 p-2">
-              <div id="affairPinnedTrack" class="announcement-fixed-affair text-[11px] font-semibold text-[#8a161a]">
-                <span>📢 Đang tải thông báo việc toàn họ...</span>
-              </div>
-              <div onclick="openAnnouncementsDetailModal()" title="Bấm để xem chi tiết ngày giỗ" class="cursor-pointer active:scale-[0.99] transition">
-                <div id="deathMarqueeTrack" class="announcement-list text-[11px] font-semibold text-crimson">
-                  <div>🕯️ Đang tải thông báo giỗ...</div>
-                </div>
-              </div>
+              <button id="deathMarqueeTrack" type="button" onclick="openPinnedAnnouncementDetail()" title="Bấm để xem toàn bộ thông báo" class="announcement-list text-left text-[11px] font-semibold text-crimson w-full cursor-pointer active:scale-[0.99] transition">
+                <span>📢 Đang tải thông báo cố định...</span>
+              </button>
             </div>
 
           </div>
@@ -3034,32 +3029,20 @@
         statusEl.textContent = `Đang nhận thông báo giỗ: ${labels[sub] || labels.all}.`;
       }
 
-      // Việc toàn họ được ghim cố định ở dòng trên; ngày giỗ tiếp tục chạy ở dòng dưới.
+      // Trang chủ chỉ có MỘT khung thông báo cố định, dùng đúng khung trước đây của báo giỗ.
+      // Nội dung dài được rút gọn; bấm vào khung để đọc toàn bộ.
       const filtered = getFilteredAnnouncements();
-      const affairPinnedEl = document.getElementById('affairPinnedTrack');
-      if (affairPinnedEl) {
-        const affairs = filtered.filter(item => item.type === 'affair' && (item.branch || 'all') === 'all');
-        const pinned = affairs[0]; // Thông báo mới nhất được ghim đứng yên.
-        affairPinnedEl.innerHTML = pinned
-          ? `<button type="button" onclick="openAnnouncementItemDetail('${String(pinned.id).replace(/'/g, '')}')" class="announcement-ticker-title text-left" title="Bấm để xem nội dung">📢 ${escapeAlbumText(pinned.title || '')}</button><span class="shrink-0 text-[10px] font-bold">Toàn họ</span>`
-          : '<span class="font-normal italic text-[#8b625d]">Hiện chưa có thông báo việc toàn họ.</span>';
-      }
-
       const announcementListEl = document.getElementById('deathMarqueeTrack');
       if (announcementListEl) {
-        const deaths = filtered.filter(item => item.type === 'death');
-        if (deaths.length === 0) {
-          announcementTickerIndex = 0;
-          announcementListEl.innerHTML =
-            '<div class="announcement-death-row text-center font-normal italic text-[#8b625d]">Hiện chưa có ngày giỗ sắp tới trong danh sách.</div>';
+        const pinned = filtered.find(item => item.type === 'affair' && (item.branch || 'all') === 'all');
+        if (!pinned) {
+          announcementListEl.innerHTML = '<span class="block font-normal italic text-[#8b625d]">Hiện chưa có thông báo ghim cố định.</span>';
+          announcementListEl.onclick = null;
         } else {
-          announcementTickerIndex = announcementTickerIndex % deaths.length;
-          const item = deaths[announcementTickerIndex];
-          const datePart = item.date ? `<span class="shrink-0 text-[10px] font-bold text-[#8b514b]">${item.date}</span>` : '';
-          announcementListEl.innerHTML = `<div class="announcement-death-row announcement-ticker-line">
-            <span class="announcement-ticker-title text-crimson">🕯️ ${item.title}</span>
-            ${datePart}
-          </div>`;
+          const fullText = [pinned.title || '', pinned.content || ''].filter(Boolean).join(' — ');
+          announcementListEl.innerHTML = `<span class="block w-full overflow-hidden text-ellipsis whitespace-nowrap">📢 ${escapeAlbumText(fullText)}</span>`;
+          announcementListEl.onclick = function () { openPinnedAnnouncementDetail(String(pinned.id)); };
+          announcementListEl.setAttribute('aria-label', 'Bấm để xem toàn bộ thông báo cố định');
         }
       }
     }
@@ -3143,6 +3126,20 @@
           <p class="font-bold text-crimson">${escapeAlbumText(item.title || '')}</p>
           <p class="text-[12.5px] leading-relaxed whitespace-pre-wrap">${escapeAlbumText(item.content || '')}</p>
           <p class="text-[10.5px] text-[#806b58]">${item.endDate ? 'Hiển thị đến hết ngày ' + escapeAlbumText(item.endDate) : 'Đang được ghim vĩnh viễn trên Trang chủ'}</p>
+        </div>`);
+    }
+
+    function openPinnedAnnouncementDetail(announcementId) {
+      const filtered = getFilteredAnnouncements();
+      const pinned = announcementId
+        ? filtered.find(item => String(item.id) === String(announcementId))
+        : filtered.find(item => item.type === 'affair' && (item.branch || 'all') === 'all');
+      if (!pinned) return;
+      openModal('Thông báo cố định', `
+        <div class="space-y-2">
+          <p class="font-bold text-crimson">${escapeAlbumText(pinned.title || 'Thông báo việc họ')}</p>
+          <p class="text-[12.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeAlbumText(pinned.content || '')}</p>
+          <p class="text-[10.5px] text-[#806b58]">${pinned.endDate ? 'Hiển thị đến hết ngày ' + escapeAlbumText(pinned.endDate) : 'Thông báo được ghim cố định cho đến khi quản trị viên thay đổi hoặc xóa.'}</p>
         </div>`);
     }
 
