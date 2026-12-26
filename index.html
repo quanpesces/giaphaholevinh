@@ -4431,16 +4431,19 @@
     // Huy hiệu nền khi ứng dụng đã đóng cần Web Push/native Android; đoạn này cập nhật
     // khi ứng dụng đang chạy hoặc được mở lại và trình duyệt/hệ điều hành hỗ trợ Badging API.
     (function initImportantNoticeAppBadge() {
+      // Chỉ tính thông báo quan trọng mới nhất do QTV gửi (announcements/latestSent).
+      // Ngày giỗ (type === 'death') không được ghi vào khóa này và không được tính.
+      // Không đăng ký Push API, không tạo push subscription, không gửi thông báo đẩy.
       const LATEST_ID_KEY = 'hoLeVinhLatestImportantAnnouncementId';
       function applyBadge() {
         try {
-          if (!('setAppBadge' in navigator) && !('clearAppBadge' in navigator)) return;
+          if (typeof navigator.setAppBadge !== 'function' && typeof navigator.clearAppBadge !== 'function') return;
           const id = localStorage.getItem(LATEST_ID_KEY) || '';
-          const seen = id && localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + id) === '1';
-          if (id && !seen && typeof navigator.setAppBadge === 'function') {
-            navigator.setAppBadge(1).catch(function () {});
+          const seen = !id || localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + id) === '1';
+          if (!seen && typeof navigator.setAppBadge === 'function') {
+            Promise.resolve(navigator.setAppBadge(1)).catch(function () {});
           } else if (typeof navigator.clearAppBadge === 'function') {
-            navigator.clearAppBadge().catch(function () {});
+            Promise.resolve(navigator.clearAppBadge()).catch(function () {});
           }
         } catch (e) {}
       }
@@ -4450,6 +4453,16 @@
           if (id) localStorage.setItem(LATEST_ID_KEY, String(id));
           applyBadge();
         } catch (e) {}
+      };
+      // Quyền chỉ được hỏi sau thao tác chủ động của người dùng; không yêu cầu quyền tự động.
+      window.enableImportantNoticeBadge = async function () {
+        try {
+          if ('Notification' in window && Notification.permission === 'default' && typeof Notification.requestPermission === 'function') {
+            await Notification.requestPermission();
+          }
+          applyBadge();
+          return !!(navigator.setAppBadge || navigator.clearAppBadge);
+        } catch (e) { return false; }
       };
       window.addEventListener('load', applyBadge);
       document.addEventListener('visibilitychange', function () {
@@ -4475,7 +4488,8 @@
           <div style="max-height:65vh;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:normal;overflow-wrap:anywhere;">
             <div style="font-weight:700;color:#6b0b0e;margin-bottom:8px;">${safeTitle}</div>
             <div style="white-space:pre-wrap;line-height:1.6;font-size:13px;">${safeMessage}</div>
-            <button type="button" onclick="markSentAnnouncementSeen('${safeId}')" style="display:block;width:100%;margin-top:14px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Đã đọc</button>
+            <button type="button" onclick="enableImportantNoticeBadge()" style="display:block;width:100%;margin-top:14px;padding:10px;border-radius:9px;background:#f3ead8;color:#5c4632;font-weight:700;border:1px solid #cdb98d;">Bật huy hiệu số đỏ (không gửi thông báo đẩy)</button>
+            <button type="button" onclick="markSentAnnouncementSeen('${safeId}')" style="display:block;width:100%;margin-top:8px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Đã đọc</button>
           </div>`;
         if (typeof openModal === 'function') {
           openModal('Thông báo từ quản trị viên', body);
