@@ -738,7 +738,7 @@
                 </div>
               </div>
             </div>
-            <p id="appBadgeStatus" class="mt-1 text-[10px] leading-snug text-[#806b58]" aria-live="polite">Huy hiệu tự cập nhật khi mở webapp; chỉ đếm thông báo quan trọng chưa đọc, không tính ngày giỗ.</p>
+            <p id="appBadgeStatus" class="mt-1 text-[10px] leading-snug text-[#806b58]" aria-live="polite">Huy hiệu tự cập nhật khi app đang mở. Để nhận thông báo khi app đóng, hãy cho phép thông báo trên thiết bị.</p>
 
           </div>
 
@@ -4068,6 +4068,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
   <script>
     (function initCloudSync() {
       const firebaseConfig = {
@@ -4463,47 +4464,62 @@
           applyBadge();
         } catch (e) {}
       };
-      // Quyền chỉ được hỏi sau thao tác chủ động của người dùng; không yêu cầu quyền tự động.
-      window.enableImportantNoticeBadge = async function () {
-        let permission = ('Notification' in window) ? Notification.permission : 'unsupported';
+      // Đăng ký Web Push. iOS chỉ cho phép hiện hộp thoại quyền sau thao tác rõ ràng của người dùng.
+      // Token được lưu vào Firestore để máy chủ gửi push có thể dùng; chưa tự gửi push từ trình duyệt.
+      const PUSH_PROMPT_KEY = 'hoLeVinhPushPermissionPromptSeen_v1';
+      const VAPID_PUBLIC_KEY = 'BMHPlYhe8GT8AQWcWms3sDQOGtAwm5XXb7lNWoQYbXr1KMVjZvFnEewb9_k-uEXhhdT3xC___9Dx1dLKNUkGR_Mg';
+      function b64UrlToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        return Uint8Array.from([...raw].map(ch => ch.charCodeAt(0)));
+      }
+      window.registerImportantNoticePush = async function () {
         try {
-          // Chỉ xin quyền sau khi người dùng tự bấm nút; không tạo PushSubscription.
-          if (permission === 'default' && typeof Notification.requestPermission === 'function') {
-            permission = await Notification.requestPermission();
+          if (!('Notification' in window) || !('serviceWorker' in navigator) || !firebase.messaging) {
+            setBadgeStatus('Thiết bị hoặc trình duyệt chưa hỗ trợ Web Push.');
+            return false;
           }
-          const installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-          const iosInstalled = !!(navigator.standalone);
-          const apiSupported = typeof navigator.setAppBadge === 'function' && typeof navigator.clearAppBadge === 'function';
-          const state = getBadgeState();
-          if (permission === 'granted' && apiSupported) {
-            await applyBadge();
-            const msg = !installed && !iosInstalled
-              ? 'Quyền đã cấp, nhưng cần mở từ biểu tượng đã thêm vào Màn hình chính để iPhone/iPad hiện huy hiệu.'
-              : state.unread
-                ? 'Đã kiểm tra: có 1 thông báo quan trọng chưa đọc. Huy hiệu đã được yêu cầu cập nhật.'
-                : 'Đã cấp quyền và API huy hiệu hoạt động, nhưng hiện không có thông báo quan trọng chưa đọc nên huy hiệu được xóa. Ngày giỗ không được tính.';
-            setBadgeStatus(msg);
-            if (typeof openModal === 'function') openModal('Kiểm tra huy hiệu số đỏ', '<div style="line-height:1.6;font-size:13px;overflow-wrap:anywhere">' + escapeAlbumText(msg) + '<p style="margin-top:8px;color:#806b58">Quyền: ' + escapeAlbumText(permission) + '<br>Badging API: có<br>Thông báo chưa đọc: ' + (state.unread ? 'có' : 'không') + '</p></div>');
-            return true;
+          let permission = Notification.permission;
+          if (permission === 'default') permission = await Notification.requestPermission();
+          if (permission !== 'granted') {
+            setBadgeStatus('Bạn chưa cho phép thông báo. Có thể bật quyền trong Cài đặt thiết bị.');
+            return false;
           }
-          let msg;
-          if (permission === 'denied') {
-            msg = 'Quyền thông báo đang bị từ chối. Hãy mở Cài đặt iPhone/iPad → Thông báo → chọn webapp nếu có và bật quyền. Không cần bật thông báo đẩy.';
-          } else if (!apiSupported) {
-            msg = 'Trình duyệt hiện tại không cung cấp Badging API. Hãy kiểm tra đã mở đúng biểu tượng webapp từ Màn hình chính và iOS/iPadOS từ 16.4 trở lên.';
-          } else {
-            msg = 'Chưa cấp được quyền hiển thị huy hiệu. Hãy kiểm tra quyền thông báo của webapp trong Cài đặt iPhone/iPad.';
-          }
-          setBadgeStatus(msg);
-          if (typeof openModal === 'function') openModal('Chưa bật được huy hiệu', '<div style="line-height:1.6;font-size:13px;overflow-wrap:anywhere">' + escapeAlbumText(msg) + '<p style="margin-top:8px;color:#806b58">Quyền: ' + escapeAlbumText(permission) + '<br>Badging API: ' + (apiSupported ? 'có' : 'không') + '<br>Đã thêm vào Màn hình chính: ' + ((installed || iosInstalled) ? 'có' : 'chưa nhận diện') + '</p></div>');
-          return false;
+          const registration = await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' });
+          const messaging = firebase.messaging();
+          const token = await messaging.getToken({ vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
+          if (!token) throw new Error('Không lấy được FCM token');
+          const db = firebase.firestore();
+          await db.collection('webPushTokens').doc(token).set({ token, platform: /iPad|iPhone|iPod/.test(navigator.userAgent) ? 'ios' : 'web', updatedAt: Date.now() }, { merge: true });
+          localStorage.setItem(PUSH_PROMPT_KEY, '1');
+          setBadgeStatus('Đã đăng ký nhận thông báo trên thiết bị.');
+          await applyBadge();
+          return true;
         } catch (e) {
-          const msg = 'Không kiểm tra được huy hiệu trong phiên này. Hãy đóng webapp, mở lại từ biểu tượng Màn hình chính rồi thử lại.';
-          setBadgeStatus(msg);
-          if (typeof openModal === 'function') openModal('Lỗi kiểm tra huy hiệu', '<div style="line-height:1.6;font-size:13px">' + escapeAlbumText(msg) + '</div>');
+          console.error('[Web Push] Không đăng ký được:', e);
+          setBadgeStatus('Chưa đăng ký được Web Push. Cần kiểm tra VAPID key và quyền Firestore.');
           return false;
         }
       };
+      function showPushPermissionPromptOnce() {
+        try {
+          const installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone;
+          if (!installed || localStorage.getItem(PUSH_PROMPT_KEY) === '1' || !('Notification' in window) || Notification.permission === 'granted' || Notification.permission === 'denied') return;
+          // Nút trong hộp thoại là thao tác người dùng bắt buộc để iOS cho phép xin quyền.
+          setTimeout(() => {
+            if (typeof openModal !== 'function') return;
+            openModal('Cho phép thông báo', '<div style="line-height:1.6;font-size:13px"><p>Cho phép Gia phả Họ Lê Vinh gửi thông báo ngắn khi có thông báo quan trọng mới và cập nhật huy hiệu số đỏ.</p><button type="button" onclick="registerImportantNoticePush().then(ok=>{if(ok&&typeof closeModal==='function')closeModal();})" style="display:block;width:100%;margin-top:12px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700">Cho phép thông báo</button><button type="button" onclick="localStorage.setItem('hoLeVinhPushPermissionPromptSeen_v1','1');if(typeof closeModal==='function')closeModal()" style="display:block;width:100%;margin-top:8px;padding:10px;border-radius:9px;background:#f3ead8;color:#5c4632;font-weight:700">Để sau</button></div>');
+          }, 1200);
+        } catch (_) {}
+      }
+      window.addEventListener('load', showPushPermissionPromptOnce, { once: true });
+      // Nếu quyền đã được cấp trước đây, thử đăng ký lại để tạo/cập nhật token.
+      window.addEventListener('load', () => {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          window.registerImportantNoticePush();
+        }
+      }, { once: true });
       // Tự cập nhật, không cần người dùng bấm nút kiểm tra mỗi lần.
       // Khi Firestore nhận thông báo mới, setLatestImportantNoticeForBadge() gọi applyBadge();
       // các sự kiện dưới đây xử lý thêm lúc mở lại/ quay lại tab và khi trạng thái lưu thay đổi.
@@ -4525,41 +4541,6 @@
       window.setInterval(function () {
         if (!document.hidden) applyBadge();
       }, 15000);
-    })();
-
-    // Xin quyền huy hiệu một lần khi webapp đã được thêm vào Màn hình chính.
-    // iOS yêu cầu thao tác rõ ràng của người dùng; không thể bật hộp thoại hệ thống âm thầm khi cài app.
-    (function requestBadgePermissionOnce() {
-      const ONCE_KEY = 'hoLeVinhBadgePermissionPromptShown_v1';
-      function isInstalledWebApp() {
-        return !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
-      }
-      function showPermissionPrompt() {
-        if (!isInstalledWebApp() || !('Notification' in window) || Notification.permission !== 'default') return;
-        try { if (localStorage.getItem(ONCE_KEY) === '1') return; } catch (e) {}
-        // Chỉ đánh dấu một lần trước khi mở, để không lặp lại sau khi người dùng đóng/bỏ qua.
-        try { localStorage.setItem(ONCE_KEY, '1'); } catch (e) {}
-        if (typeof openModal !== 'function') return;
-        const html = '<div style="font-size:13px;line-height:1.6">Cho phép webapp Gia phả Họ Lê Vinh cập nhật huy hiệu số đỏ cho thông báo quan trọng chưa đọc? Không gửi thông báo đẩy và không tính ngày giỗ.<button type="button" id="allowImportantBadgePermission" style="display:block;width:100%;margin-top:14px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Cho phép truy cập</button><button type="button" id="skipImportantBadgePermission" style="display:block;width:100%;margin-top:8px;padding:9px;border-radius:9px;background:#f3ead8;color:#5c4632;font-weight:700;">Để sau</button></div>';
-        openModal('Yêu cầu quyền huy hiệu', html);
-        setTimeout(function () {
-          const allow = document.getElementById('allowImportantBadgePermission');
-          const skip = document.getElementById('skipImportantBadgePermission');
-          if (allow) allow.onclick = async function () {
-            try {
-              const result = await Notification.requestPermission();
-              if (result === 'granted' && typeof window.updateImportantNoticeAppBadge === 'function') await window.updateImportantNoticeAppBadge();
-              if (typeof closeModal === 'function') closeModal();
-              else { const m = document.getElementById('customModal'); if (m) m.classList.add('hidden'); }
-            } catch (e) {}
-          };
-          if (skip) skip.onclick = function () {
-            if (typeof closeModal === 'function') closeModal();
-            else { const m = document.getElementById('customModal'); if (m) m.classList.add('hidden'); }
-          };
-        }, 0);
-      }
-      window.addEventListener('load', function () { setTimeout(showPermissionPrompt, 3500); });
     })();
 
     // Modal thông báo & báo giỗ trực tiếp trong app (gói Spark miễn phí, đồng bộ realtime qua Firestore)
