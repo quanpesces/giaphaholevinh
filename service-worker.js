@@ -1,36 +1,4 @@
-// Họ Lê Vinh: offline cache + nhận Web Push FCM khi webapp ở nền.
-importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
-const firebaseConfig = {
-  apiKey: 'AIzaSyArvFPuetuy-yqA0pvpL3_YcEsj_J67KTQ',
-  authDomain: 'giaphaholevinh.firebaseapp.com',
-  projectId: 'giaphaholevinh',
-  storageBucket: 'giaphaholevinh.firebasestorage.app',
-  messagingSenderId: '670633628182',
-  appId: '1:670633628182:web:1505851bd7ac3b89949b37',
-  measurementId: 'G-7KV4EX3W3E'
-};
-try {
-  firebase.initializeApp(firebaseConfig);
-  const messaging = firebase.messaging();
-  messaging.onBackgroundMessage((payload) => {
-    const data = payload.data || {};
-    // Chỉ hiện thông báo quan trọng; ngày giỗ không được dùng để tạo huy hiệu.
-    if (data.type === 'death') return;
-    const title = (payload.notification && payload.notification.title) || data.title || 'Thông báo quan trọng - Họ Lê Vinh';
-    const body = (payload.notification && payload.notification.body) || data.body || data.message || 'Có thông báo quan trọng mới từ dòng họ.';
-    self.registration.showNotification(title, {
-      body,
-      icon: './icon-ho-le-vinh.svg',
-      badge: './icon-ho-le-vinh.svg',
-      tag: data.notificationId || data.announcementId || 'ho-le-vinh-important',
-      renotify: true,
-      data: { url: data.url || './', type: data.type || 'affair', announcementId: data.announcementId || '' }
-    });
-  });
-} catch (e) { /* App vẫn mở được kể cả khi Firebase Messaging không sẵn sàng. */ }
-
-const CACHE_NAME = 'ho-le-vinh-v10';
+const CACHE_NAME = 'ho-le-vinh-v8';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -128,14 +96,50 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Họ Lê Vinh - Nhắc ngày giỗ',
+    body: 'Có thông báo mới từ dòng họ.',
+    url: './',
+    tag: 'ho-le-vinh-notify'
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = Object.assign(payload, parsed);
+    } catch (e) {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './icon-ho-le-vinh.svg',
+      badge: './icon-ho-le-vinh.svg',
+      tag: payload.tag || 'ho-le-vinh-notify',
+      renotify: true,
+      data: { url: payload.url || './' }
+    })
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || './';
-  event.waitUntil((async () => {
-    const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of all) {
-      if ('focus' in client) { await client.focus(); if ('navigate' in client) await client.navigate(target); return; }
-    }
-    if (clients.openWindow) await clients.openWindow(target);
-  })());
+  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).catch(() => {});
+          }
+          return;
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });
