@@ -3270,6 +3270,7 @@
 
     window.markSentAnnouncementSeen = function (announcementId) {
       try { localStorage.setItem('hoLeVinhSeenSentAnnouncement_' + String(announcementId || ''), '1'); } catch (e) {}
+      if (typeof window.updateImportantNoticeAppBadge === 'function') window.updateImportantNoticeAppBadge();
       if (typeof closeModal === 'function') closeModal();
     };
 
@@ -4426,6 +4427,36 @@
   </script>
 
   <script>
+    // Huy hiệu số đỏ trên biểu tượng PWA: chỉ đếm thông báo quan trọng mới chưa đọc.
+    // Huy hiệu nền khi ứng dụng đã đóng cần Web Push/native Android; đoạn này cập nhật
+    // khi ứng dụng đang chạy hoặc được mở lại và trình duyệt/hệ điều hành hỗ trợ Badging API.
+    (function initImportantNoticeAppBadge() {
+      const LATEST_ID_KEY = 'hoLeVinhLatestImportantAnnouncementId';
+      function applyBadge() {
+        try {
+          if (!('setAppBadge' in navigator) && !('clearAppBadge' in navigator)) return;
+          const id = localStorage.getItem(LATEST_ID_KEY) || '';
+          const seen = id && localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + id) === '1';
+          if (id && !seen && typeof navigator.setAppBadge === 'function') {
+            navigator.setAppBadge(1).catch(function () {});
+          } else if (typeof navigator.clearAppBadge === 'function') {
+            navigator.clearAppBadge().catch(function () {});
+          }
+        } catch (e) {}
+      }
+      window.updateImportantNoticeAppBadge = applyBadge;
+      window.setLatestImportantNoticeForBadge = function (id) {
+        try {
+          if (id) localStorage.setItem(LATEST_ID_KEY, String(id));
+          applyBadge();
+        } catch (e) {}
+      };
+      window.addEventListener('load', applyBadge);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) applyBadge();
+      });
+    })();
+
     // Modal thông báo & báo giỗ trực tiếp trong app (gói Spark miễn phí, đồng bộ realtime qua Firestore)
     (function initRealtimeAnnouncementModal() {
       const OVERLAY_ID = 'ho-le-vinh-manual-announcement-modal';
@@ -4490,6 +4521,10 @@
               const userBranch = (window.appState && appState.notifyBranch) ? appState.notifyBranch : 'all';
               if (data.type === 'death' && data.branch && data.branch !== 'all' && userBranch !== 'all' && data.branch !== userBranch) return;
               const key = String(data.announcementId);
+              // Chỉ thông báo quan trọng (loại affair) mới làm tăng số đỏ; thông báo giỗ không tính.
+              if (data.type !== 'death' && typeof window.setLatestImportantNoticeForBadge === 'function') {
+                window.setLatestImportantNoticeForBadge(key);
+              }
               let alreadySeen = false;
               try { alreadySeen = localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + key) === '1'; } catch (e) {}
               if (alreadySeen || key === lastShownKey) return;
