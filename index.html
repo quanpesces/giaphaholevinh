@@ -738,6 +738,8 @@
                 </div>
               </div>
             </div>
+            <button type="button" onclick="enableImportantNoticeBadge()" class="w-full mt-2 py-2 rounded-lg border border-[#cdb98d] bg-[#f3ead8] text-[#5c4632] text-[11px] font-bold active:scale-[0.99]">🔴 Kiểm tra / bật huy hiệu số đỏ (không gửi thông báo đẩy)</button>
+            <p id="appBadgeStatus" class="mt-1 text-[10px] leading-snug text-[#806b58]" aria-live="polite">Huy hiệu chỉ đếm thông báo quan trọng chưa đọc; không tính ngày giỗ.</p>
 
           </div>
 
@@ -4435,17 +4437,25 @@
       // Ngày giỗ (type === 'death') không được ghi vào khóa này và không được tính.
       // Không đăng ký Push API, không tạo push subscription, không gửi thông báo đẩy.
       const LATEST_ID_KEY = 'hoLeVinhLatestImportantAnnouncementId';
-      function applyBadge() {
+      function getBadgeState() {
+        const id = localStorage.getItem(LATEST_ID_KEY) || '';
+        const seen = !id || localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + id) === '1';
+        return { id: id, unread: !!id && !seen };
+      }
+      function setBadgeStatus(message) {
+        const el = document.getElementById('appBadgeStatus');
+        if (el) el.textContent = message;
+      }
+      async function applyBadge() {
         try {
-          if (typeof navigator.setAppBadge !== 'function' && typeof navigator.clearAppBadge !== 'function') return;
-          const id = localStorage.getItem(LATEST_ID_KEY) || '';
-          const seen = !id || localStorage.getItem('hoLeVinhSeenSentAnnouncement_' + id) === '1';
-          if (!seen && typeof navigator.setAppBadge === 'function') {
-            Promise.resolve(navigator.setAppBadge(1)).catch(function () {});
+          const state = getBadgeState();
+          if (state.unread && typeof navigator.setAppBadge === 'function') {
+            await navigator.setAppBadge(1);
           } else if (typeof navigator.clearAppBadge === 'function') {
-            Promise.resolve(navigator.clearAppBadge()).catch(function () {});
+            await navigator.clearAppBadge();
           }
-        } catch (e) {}
+          return state;
+        } catch (e) { return getBadgeState(); }
       }
       window.updateImportantNoticeAppBadge = applyBadge;
       window.setLatestImportantNoticeForBadge = function (id) {
@@ -4456,15 +4466,46 @@
       };
       // Quyền chỉ được hỏi sau thao tác chủ động của người dùng; không yêu cầu quyền tự động.
       window.enableImportantNoticeBadge = async function () {
+        let permission = ('Notification' in window) ? Notification.permission : 'unsupported';
         try {
-          if ('Notification' in window && Notification.permission === 'default' && typeof Notification.requestPermission === 'function') {
-            await Notification.requestPermission();
+          // Chỉ xin quyền sau khi người dùng tự bấm nút; không tạo PushSubscription.
+          if (permission === 'default' && typeof Notification.requestPermission === 'function') {
+            permission = await Notification.requestPermission();
           }
-          applyBadge();
-          return !!(navigator.setAppBadge || navigator.clearAppBadge);
-        } catch (e) { return false; }
+          const installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+          const iosInstalled = !!(navigator.standalone);
+          const apiSupported = typeof navigator.setAppBadge === 'function' && typeof navigator.clearAppBadge === 'function';
+          const state = getBadgeState();
+          if (permission === 'granted' && apiSupported) {
+            await applyBadge();
+            const msg = !installed && !iosInstalled
+              ? 'Quyền đã cấp, nhưng cần mở từ biểu tượng đã thêm vào Màn hình chính để iPhone/iPad hiện huy hiệu.'
+              : state.unread
+                ? 'Đã kiểm tra: có 1 thông báo quan trọng chưa đọc. Huy hiệu đã được yêu cầu cập nhật.'
+                : 'Đã cấp quyền và API huy hiệu hoạt động, nhưng hiện không có thông báo quan trọng chưa đọc nên huy hiệu được xóa. Ngày giỗ không được tính.';
+            setBadgeStatus(msg);
+            if (typeof openModal === 'function') openModal('Kiểm tra huy hiệu số đỏ', '<div style="line-height:1.6;font-size:13px;overflow-wrap:anywhere">' + escapeAlbumText(msg) + '<p style="margin-top:8px;color:#806b58">Quyền: ' + escapeAlbumText(permission) + '<br>Badging API: có<br>Thông báo chưa đọc: ' + (state.unread ? 'có' : 'không') + '</p></div>');
+            return true;
+          }
+          let msg;
+          if (permission === 'denied') {
+            msg = 'Quyền thông báo đang bị từ chối. Hãy mở Cài đặt iPhone/iPad → Thông báo → chọn webapp nếu có và bật quyền. Không cần bật thông báo đẩy.';
+          } else if (!apiSupported) {
+            msg = 'Trình duyệt hiện tại không cung cấp Badging API. Hãy kiểm tra đã mở đúng biểu tượng webapp từ Màn hình chính và iOS/iPadOS từ 16.4 trở lên.';
+          } else {
+            msg = 'Chưa cấp được quyền hiển thị huy hiệu. Hãy kiểm tra quyền thông báo của webapp trong Cài đặt iPhone/iPad.';
+          }
+          setBadgeStatus(msg);
+          if (typeof openModal === 'function') openModal('Chưa bật được huy hiệu', '<div style="line-height:1.6;font-size:13px;overflow-wrap:anywhere">' + escapeAlbumText(msg) + '<p style="margin-top:8px;color:#806b58">Quyền: ' + escapeAlbumText(permission) + '<br>Badging API: ' + (apiSupported ? 'có' : 'không') + '<br>Đã thêm vào Màn hình chính: ' + ((installed || iosInstalled) ? 'có' : 'chưa nhận diện') + '</p></div>');
+          return false;
+        } catch (e) {
+          const msg = 'Không kiểm tra được huy hiệu trong phiên này. Hãy đóng webapp, mở lại từ biểu tượng Màn hình chính rồi thử lại.';
+          setBadgeStatus(msg);
+          if (typeof openModal === 'function') openModal('Lỗi kiểm tra huy hiệu', '<div style="line-height:1.6;font-size:13px">' + escapeAlbumText(msg) + '</div>');
+          return false;
+        }
       };
-      window.addEventListener('load', applyBadge);
+      window.addEventListener('load', function () { applyBadge(); });
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) applyBadge();
       });
