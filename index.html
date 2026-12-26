@@ -738,8 +738,7 @@
                 </div>
               </div>
             </div>
-            <button type="button" onclick="enableImportantNoticeBadge()" class="w-full mt-2 py-2 rounded-lg border border-[#cdb98d] bg-[#f3ead8] text-[#5c4632] text-[11px] font-bold active:scale-[0.99]">🔴 Kiểm tra / bật huy hiệu số đỏ (không gửi thông báo đẩy)</button>
-            <p id="appBadgeStatus" class="mt-1 text-[10px] leading-snug text-[#806b58]" aria-live="polite">Huy hiệu chỉ đếm thông báo quan trọng chưa đọc; không tính ngày giỗ.</p>
+            <p id="appBadgeStatus" class="mt-1 text-[10px] leading-snug text-[#806b58]" aria-live="polite">Huy hiệu tự cập nhật khi mở webapp; chỉ đếm thông báo quan trọng chưa đọc, không tính ngày giỗ.</p>
 
           </div>
 
@@ -4505,10 +4504,62 @@
           return false;
         }
       };
-      window.addEventListener('load', function () { applyBadge(); });
-      document.addEventListener('visibilitychange', function () {
+      // Tự cập nhật, không cần người dùng bấm nút kiểm tra mỗi lần.
+      // Khi Firestore nhận thông báo mới, setLatestImportantNoticeForBadge() gọi applyBadge();
+      // các sự kiện dưới đây xử lý thêm lúc mở lại/ quay lại tab và khi trạng thái lưu thay đổi.
+      function refreshBadgeAutomatically() {
         if (!document.hidden) applyBadge();
+      }
+      window.addEventListener('load', refreshBadgeAutomatically);
+      window.addEventListener('pageshow', refreshBadgeAutomatically);
+      window.addEventListener('focus', refreshBadgeAutomatically);
+      window.addEventListener('online', refreshBadgeAutomatically);
+      document.addEventListener('visibilitychange', refreshBadgeAutomatically);
+      window.addEventListener('storage', function (event) {
+        if (event && (event.key === LATEST_ID_KEY || (event.key || '').startsWith('hoLeVinhSeenSentAnnouncement_'))) {
+          refreshBadgeAutomatically();
+        }
       });
+      // Kiểm tra định kỳ khi app đang mở để tự sửa huy hiệu nếu iOS bỏ lỡ lần cập nhật trước.
+      // Không chạy nền khi app bị ẩn và không sử dụng Push API.
+      window.setInterval(function () {
+        if (!document.hidden) applyBadge();
+      }, 15000);
+    })();
+
+    // Xin quyền huy hiệu một lần khi webapp đã được thêm vào Màn hình chính.
+    // iOS yêu cầu thao tác rõ ràng của người dùng; không thể bật hộp thoại hệ thống âm thầm khi cài app.
+    (function requestBadgePermissionOnce() {
+      const ONCE_KEY = 'hoLeVinhBadgePermissionPromptShown_v1';
+      function isInstalledWebApp() {
+        return !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
+      }
+      function showPermissionPrompt() {
+        if (!isInstalledWebApp() || !('Notification' in window) || Notification.permission !== 'default') return;
+        try { if (localStorage.getItem(ONCE_KEY) === '1') return; } catch (e) {}
+        // Chỉ đánh dấu một lần trước khi mở, để không lặp lại sau khi người dùng đóng/bỏ qua.
+        try { localStorage.setItem(ONCE_KEY, '1'); } catch (e) {}
+        if (typeof openModal !== 'function') return;
+        const html = '<div style="font-size:13px;line-height:1.6">Cho phép webapp Gia phả Họ Lê Vinh cập nhật huy hiệu số đỏ cho thông báo quan trọng chưa đọc? Không gửi thông báo đẩy và không tính ngày giỗ.<button type="button" id="allowImportantBadgePermission" style="display:block;width:100%;margin-top:14px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Cho phép truy cập</button><button type="button" id="skipImportantBadgePermission" style="display:block;width:100%;margin-top:8px;padding:9px;border-radius:9px;background:#f3ead8;color:#5c4632;font-weight:700;">Để sau</button></div>';
+        openModal('Yêu cầu quyền huy hiệu', html);
+        setTimeout(function () {
+          const allow = document.getElementById('allowImportantBadgePermission');
+          const skip = document.getElementById('skipImportantBadgePermission');
+          if (allow) allow.onclick = async function () {
+            try {
+              const result = await Notification.requestPermission();
+              if (result === 'granted' && typeof window.updateImportantNoticeAppBadge === 'function') await window.updateImportantNoticeAppBadge();
+              if (typeof closeModal === 'function') closeModal();
+              else { const m = document.getElementById('customModal'); if (m) m.classList.add('hidden'); }
+            } catch (e) {}
+          };
+          if (skip) skip.onclick = function () {
+            if (typeof closeModal === 'function') closeModal();
+            else { const m = document.getElementById('customModal'); if (m) m.classList.add('hidden'); }
+          };
+        }, 0);
+      }
+      window.addEventListener('load', function () { setTimeout(showPermissionPrompt, 3500); });
     })();
 
     // Modal thông báo & báo giỗ trực tiếp trong app (gói Spark miễn phí, đồng bộ realtime qua Firestore)
@@ -4529,7 +4580,6 @@
           <div style="max-height:65vh;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:normal;overflow-wrap:anywhere;">
             <div style="font-weight:700;color:#6b0b0e;margin-bottom:8px;">${safeTitle}</div>
             <div style="white-space:pre-wrap;line-height:1.6;font-size:13px;">${safeMessage}</div>
-            <button type="button" onclick="enableImportantNoticeBadge()" style="display:block;width:100%;margin-top:14px;padding:10px;border-radius:9px;background:#f3ead8;color:#5c4632;font-weight:700;border:1px solid #cdb98d;">Bật huy hiệu số đỏ (không gửi thông báo đẩy)</button>
             <button type="button" onclick="markSentAnnouncementSeen('${safeId}')" style="display:block;width:100%;margin-top:8px;padding:10px;border-radius:9px;background:#74151c;color:white;font-weight:700;">Đã đọc</button>
           </div>`;
         if (typeof openModal === 'function') {
