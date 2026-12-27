@@ -1409,7 +1409,8 @@
           localStorage.setItem('HO_LE_VINH_INSTALLER_PROFILE_V1', JSON.stringify({
             personId: matchedPerson.id,
             fullName: matchedPerson.name,
-            phone: phone
+            phone: phone,
+            branchKey: matchedBranchEntry && ['branch1', 'branch2', 'branch3'].includes(matchedBranchEntry[0]) ? matchedBranchEntry[0] : null
           }));
         } catch (e) {
           message.textContent = 'Không lưu được thông tin xác minh hoặc số điện thoại. Hãy bật lưu trữ trình duyệt rồi thử lại.';
@@ -3247,8 +3248,27 @@
       return null;
     }
 
+    // Xác định chi theo hồ sơ thành viên đã xác minh trên thiết bị này.
+    // Không dùng notifyBranch làm căn cứ chính vì đây là thiết lập chung có thể
+    // được đồng bộ từ thiết bị/quản trị viên khác.
+    function getVerifiedMemberBranchKey() {
+      if (isAdminLoggedIn) return null;
+      let profile = null;
+      try {
+        profile = JSON.parse(localStorage.getItem('HO_LE_VINH_INSTALLER_PROFILE_V1') || 'null');
+      } catch (e) {}
+      if (!profile || !profile.personId) return null;
+      const entry = Object.entries(appState.branches || {}).find(([key, branch]) =>
+        ['branch1', 'branch2', 'branch3'].includes(key) && branch &&
+        ((branch.root && String(branch.root.id) === String(profile.personId)) ||
+          (Array.isArray(branch.nodes) && branch.nodes.some(node => String(node.id) === String(profile.personId))))
+      );
+      return entry ? entry[0] : null;
+    }
+
     function getFilteredAnnouncements() {
-      const sub = appState.notifyBranch || 'all';
+      const verifiedBranchKey = getVerifiedMemberBranchKey();
+      const sub = isAdminLoggedIn ? 'all' : (verifiedBranchKey || appState.notifyBranch || 'all');
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       // Thông báo theo chi được liên kết bằng branchKey, không dò tên trong tiêu đề cũ.
@@ -3278,6 +3298,13 @@
             if (!Number.isNaN(end.getTime()) && now > end) return false;
           }
           return true;
+        }
+
+        // Thành viên đã xác minh chỉ xem ngày giỗ chung toàn họ và ngày giỗ
+        // thuộc đúng chi của mình. Quản trị viên vẫn xem được tất cả các chi.
+        if (!isAdminLoggedIn && verifiedBranchKey) {
+          const noticeBranch = item.branch || 'all';
+          if (noticeBranch !== 'all' && noticeBranch !== verifiedBranchKey) return false;
         }
 
         // Trên ứng dụng luôn liệt kê các ngày giỗ sắp tới trong tương lai,
