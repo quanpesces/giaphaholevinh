@@ -660,7 +660,7 @@
         <!-- ==================== 4. MÀN HÌNH: TRANG CHỦ ==================== -->
         <section id="screen-home" class="screen active px-3.5 pb-2 space-y-2.5">
           <!-- BẢNG VÀNG CÔNG TIẾN: dữ liệu được nhập từ Excel -->
-          <div class="contribution-card rounded-2xl px-3.5 py-3 shadow-sm relative overflow-hidden">
+          <div id="contributionBoardCard" class="contribution-card rounded-2xl px-3.5 py-3 shadow-sm relative overflow-hidden">
             <div class="flex items-center justify-between gap-2 mb-2">
               <div>
                 <h2 class="font-serif text-[15px] font-extrabold tracking-wide text-[#ffe6a6]">BẢNG VÀNG CÔNG TIẾN</h2>
@@ -952,6 +952,13 @@
                 <label class="flex items-center gap-2"><input id="menuVisibilityAffairs" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setMemberMenuVisibility('affairs', this.checked)"> Việc họ</label>
               </div>
               <p class="text-[10px] text-[#806b58] mt-2">Đánh dấu menu muốn ẩn. Bỏ đánh dấu để hiện lại.</p>
+              <div class="border-t border-gold/40 mt-3 pt-3">
+                <label class="flex items-center gap-2 text-[12px] font-semibold text-[#4b3828]">
+                  <input id="contributionBoardVisibility" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setContributionBoardVisibility(this.checked)">
+                  Ẩn Bảng vàng công tiến đối với thành viên
+                </label>
+                <p class="text-[10px] text-[#806b58] mt-1">Quản trị viên vẫn luôn nhìn thấy bảng vàng. Bỏ đánh dấu để hiện lại cho thành viên.</p>
+              </div>
             </div>
             <div class="flex items-center justify-between bg-[#faf0dc] px-3.5 py-2 rounded-xl border border-gold/50">
               <span class="text-[12px] font-bold text-crimson">✅ Đã đăng nhập Quản trị</span>
@@ -1035,15 +1042,16 @@
       </div>
 
 
-      <div id="customModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-[9999] flex items-start sm:items-center justify-center p-2 sm:p-3 overflow-y-auto overscroll-contain" style="-webkit-overflow-scrolling:touch; touch-action:pan-y;">
-        <div class="bg-cream-card border-2 border-gold rounded-2xl w-full max-w-[520px] max-h-[calc(100dvh-16px)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain p-3 sm:p-5 shadow-2xl my-auto" style="-webkit-overflow-scrolling:touch; touch-action:pan-y;">
-          <div class="sticky top-0 z-10 flex items-start justify-between gap-2 mb-3 bg-cream-card pb-2 border-b border-cream-border">
+      <div id="customModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-[9999] flex items-center justify-center p-2 sm:p-3 overflow-hidden" style="-webkit-overflow-scrolling:touch;">
+        <div class="bg-cream-card border-2 border-gold rounded-2xl w-full max-w-[520px] h-[calc(100dvh-16px)] max-h-[92dvh] flex flex-col overflow-hidden p-3 sm:p-5 shadow-2xl" style="-webkit-overflow-scrolling:touch;">
+          <div class="shrink-0 flex items-start justify-between gap-2 mb-2 bg-cream-card pb-2 border-b border-cream-border">
             <h3 id="modalTitle" class="font-serif text-[19px] font-bold text-crimson">Thông tin</h3>
             <button onclick="closeModal()" aria-label="Đóng thông báo" class="shrink-0 text-gray-500 hover:text-crimson text-2xl font-bold leading-none px-2 py-1">×</button>
           </div>
-          <div id="modalBody" class="text-[13.5px] text-[#3a2618] leading-relaxed space-y-2 break-words"></div>
-          <div class="sticky bottom-0 mt-4 pt-3 pb-1 flex justify-end bg-cream-card border-t border-cream-border">
-            <button onclick="closeModal()" class="gold-gradient text-[#3b1e03] font-bold text-[13px] px-5 py-2 rounded-xl shadow-sm active:scale-95">Đóng</button>
+          <div id="modalBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain text-[13.5px] text-[#3a2618] leading-relaxed space-y-2 break-words" style="-webkit-overflow-scrolling:touch; touch-action:pan-y;"></div>
+          <div id="modalFooter" class="shrink-0 mt-2 pt-2 pb-1 flex flex-col gap-2 bg-cream-card border-t border-cream-border">
+            <div id="modalActionSlot" class="w-full"></div>
+            <button id="modalFooterClose" onclick="closeModal()" class="gold-gradient text-[#3b1e03] font-bold text-[13px] px-5 py-2 rounded-xl shadow-sm active:scale-95 self-end">Đóng</button>
           </div>
         </div>
       </div>
@@ -1289,7 +1297,8 @@
         feedbacks: [],
         contributionHeaders: [],
         contributions: [],
-        memberMenuVisibility: { home: false, tree: false, banquet: false, affairs: false }
+        memberMenuVisibility: { home: false, tree: false, banquet: false, affairs: false },
+        hideContributionBoardForMembers: false
       };
     }
 
@@ -2468,15 +2477,57 @@
       const titleEl = document.getElementById('modalTitle');
       const bodyEl = document.getElementById('modalBody');
       const modal = document.getElementById('customModal');
+      const actionSlot = document.getElementById('modalActionSlot');
+      const footer = document.getElementById('modalFooter');
+      const footerClose = document.getElementById('modalFooterClose');
       if (titleEl) titleEl.textContent = title;
-      if (bodyEl) bodyEl.innerHTML = htmlContent;
-      // Khôi phục các nút mặc định mỗi khi mở một cửa sổ mới.
-      // Riêng thông báo gửi từ quản trị viên sẽ tự ẩn nút Đóng và nút X
-      // sau khi openModal hoàn tất trong renderManualAnnouncement().
+      if (bodyEl) {
+        bodyEl.innerHTML = htmlContent;
+        bodyEl.scrollTop = 0;
+      }
+      // Mỗi lần mở modal, làm sạch khu vực nút cố định.
+      if (actionSlot) actionSlot.innerHTML = '';
       const closeButton = modal && modal.querySelector('button[aria-label="Đóng thông báo"]');
       if (closeButton) closeButton.style.display = '';
-      const footer = modal && modal.querySelector('.sticky.bottom-0');
-      if (footer) footer.style.display = '';
+      const fixedClose = modal && modal.querySelector('#modalActionSlot + button');
+      if (fixedClose) fixedClose.style.display = '';
+
+      // Riêng cửa sổ sửa thành viên: cố định hai nút Lưu và Đóng
+      // trên cùng một hàng, cách nhau 5 mm; phần nội dung cuộn độc lập.
+      if (title === 'Sửa thông tin thành viên' && bodyEl && actionSlot) {
+        if (footer) {
+          footer.classList.remove('flex-col', 'gap-2');
+          footer.classList.add('flex-row', 'items-center', 'gap-[5mm]');
+        }
+        actionSlot.classList.remove('w-full');
+        actionSlot.classList.add('flex-1', 'min-w-0');
+        if (footerClose) {
+          // Nút Đóng có cùng chiều cao và kiểu bo góc với nút Lưu.
+          footerClose.classList.remove('self-end', 'py-2', 'rounded-xl', 'text-[13px]');
+          footerClose.classList.add('shrink-0', 'py-3', 'rounded-lg', 'text-[14px]');
+        }
+        const saveButton = Array.from(bodyEl.querySelectorAll('button')).find(btn =>
+          (btn.getAttribute('onclick') || '').includes('saveMemberEdit(')
+        );
+        if (saveButton) {
+          saveButton.classList.remove('w-full');
+          saveButton.classList.add('w-full', 'py-3', 'text-[14px]');
+          actionSlot.appendChild(saveButton);
+        }
+      } else {
+        if (footer) {
+          footer.classList.remove('flex-row', 'items-center', 'gap-[5mm]');
+          footer.classList.add('flex-col', 'gap-2');
+        }
+        if (actionSlot) {
+          actionSlot.classList.remove('flex-1', 'min-w-0');
+          actionSlot.classList.add('w-full');
+        }
+        if (footerClose) {
+          footerClose.classList.remove('shrink-0', 'py-3', 'rounded-lg', 'text-[14px]');
+          footerClose.classList.add('self-end', 'py-2', 'rounded-xl', 'text-[13px]');
+        }
+      }
       if (modal) modal.classList.remove('hidden');
     }
 
@@ -2885,21 +2936,13 @@
         settings: 'Cài đặt'
       };
       if (headerBtn) {
-        if (screen === 'home') {
-          headerBtn.disabled = false;
-          headerBtn.removeAttribute('tabindex');
-          headerBtn.setAttribute('aria-disabled', 'false');
-          headerBtn.onclick = onHeaderRightClick;
-          headerBtn.className = 'px-3.5 py-2 rounded-xl border-2 border-gold bg-crimson-dark text-gold-light font-bold text-[12px] flex items-center justify-center shadow shrink-0 transition-transform active:scale-95';
-          headerBtn.textContent = 'Cài đặt';
-        } else {
-          headerBtn.disabled = true;
-          headerBtn.setAttribute('tabindex', '-1');
-          headerBtn.setAttribute('aria-disabled', 'true');
-          headerBtn.onclick = null;
-          headerBtn.className = 'gold-gradient text-white font-serif font-bold text-[15px] px-4 py-2 rounded-2xl border border-[#b9861e] shadow shrink-0 cursor-default pointer-events-none select-none';
-          headerBtn.textContent = badgeLabels[screen] || 'Cài đặt';
-        }
+        // Hiển thị chữ Cài đặt ở mọi màn hình, không có khung nền.
+        headerBtn.disabled = false;
+        headerBtn.removeAttribute('tabindex');
+        headerBtn.setAttribute('aria-disabled', 'false');
+        headerBtn.onclick = () => navigateTo('settings');
+        headerBtn.className = 'px-3.5 py-2 rounded-xl border-2 border-gold bg-crimson-dark text-gold-light font-bold text-[12px] flex items-center justify-center shadow shrink-0 transition-transform active:scale-95 cursor-pointer';
+        headerBtn.textContent = 'Cài đặt';
       }
 
       if (appState.branches && appState.branches[screen]) {
@@ -2986,6 +3029,22 @@
       });
       const allHiddenForMembers = MEMBER_MENU_KEYS.every(key => appState.memberMenuVisibility[key]);
       if (nav) nav.classList.toggle('hidden', !isAdminLoggedIn && allHiddenForMembers);
+
+      const contributionCard = document.getElementById('contributionBoardCard');
+      const hideContribution = Boolean(appState.hideContributionBoardForMembers);
+      if (contributionCard) contributionCard.classList.toggle('hidden', !isAdminLoggedIn && hideContribution);
+      const contributionToggle = document.getElementById('contributionBoardVisibility');
+      if (contributionToggle) contributionToggle.checked = hideContribution;
+    }
+
+    function setContributionBoardVisibility(hidden) {
+      if (!isAdminLoggedIn) {
+        applyMemberMenuVisibility();
+        return;
+      }
+      appState.hideContributionBoardForMembers = Boolean(hidden);
+      applyMemberMenuVisibility();
+      saveAppState();
     }
 
     function setMemberMenuVisibility(key, hidden) {
@@ -4539,8 +4598,8 @@
           const modal = document.getElementById('customModal');
           const closeButton = modal && modal.querySelector('button[aria-label="Đóng thông báo"]');
           if (closeButton) closeButton.style.display = 'none';
-          const footer = modal && modal.querySelector('.sticky.bottom-0');
-          if (footer) footer.style.display = 'none';
+          const footerClose = modal && modal.querySelector('#modalActionSlot + button');
+          if (footerClose) footerClose.style.display = 'none';
         }
       }
 
