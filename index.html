@@ -1043,12 +1043,12 @@
 
 
       <div id="customModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-[9999] flex items-center justify-center p-2 sm:p-3 overflow-hidden" style="-webkit-overflow-scrolling:touch;">
-        <div class="bg-cream-card border-2 border-gold rounded-2xl w-full max-w-[520px] h-[calc(100dvh-16px)] max-h-[92dvh] flex flex-col overflow-hidden p-3 sm:p-5 shadow-2xl" style="-webkit-overflow-scrolling:touch;">
+        <div class="bg-cream-card border-2 border-gold rounded-2xl w-full max-w-[520px] h-auto max-h-[92dvh] flex flex-col overflow-hidden p-3 sm:p-5 shadow-2xl" style="-webkit-overflow-scrolling:touch;">
           <div class="shrink-0 flex items-start justify-between gap-2 mb-2 bg-cream-card pb-2 border-b border-cream-border">
             <h3 id="modalTitle" class="font-serif text-[19px] font-bold text-crimson">Thông tin</h3>
             <button onclick="closeModal()" aria-label="Đóng thông báo" class="shrink-0 text-gray-500 hover:text-crimson text-2xl font-bold leading-none px-2 py-1">×</button>
           </div>
-          <div id="modalBody" class="flex-1 min-h-0 overflow-y-auto overscroll-contain text-[13.5px] text-[#3a2618] leading-relaxed space-y-2 break-words" style="-webkit-overflow-scrolling:touch; touch-action:pan-y;"></div>
+          <div id="modalBody" class="flex-none min-h-0 max-h-[65dvh] overflow-y-auto overscroll-contain text-[13.5px] text-[#3a2618] leading-relaxed space-y-2 break-words" style="-webkit-overflow-scrolling:touch; touch-action:pan-y;"></div>
           <div id="modalFooter" class="shrink-0 mt-2 pt-2 pb-1 flex flex-col gap-2 bg-cream-card border-t border-cream-border">
             <div id="modalActionSlot" class="w-full"></div>
             <button id="modalFooterClose" onclick="closeModal()" class="gold-gradient text-[#3b1e03] font-bold text-[13px] px-5 py-2 rounded-xl shadow-sm active:scale-95 self-end">Đóng</button>
