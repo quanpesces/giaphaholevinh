@@ -942,18 +942,29 @@
           </div>
 
           <div id="adminMenuBox" class="hidden space-y-3.5 pt-2">
+            <div class="bg-white border-2 border-gold/60 rounded-xl px-3.5 py-3">
+              <div class="text-[13px] font-bold text-crimson">Ẩn / hiện từng menu đối với thành viên</div>
+              <p class="text-[10.5px] text-[#806b58] mt-1 mb-3">QTV luôn nhìn thấy đầy đủ các menu. Thiết lập này chỉ áp dụng cho thành viên và tự đồng bộ trên các thiết bị.</p>
+              <div class="grid grid-cols-2 gap-3 text-[12px] font-semibold text-[#4b3828]">
+                <label class="flex items-center gap-2"><input id="menuVisibilityHome" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setMemberMenuVisibility('home', this.checked)"> Trang chủ</label>
+                <label class="flex items-center gap-2"><input id="menuVisibilityTree" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setMemberMenuVisibility('tree', this.checked)"> Cây gia phả</label>
+                <label class="flex items-center gap-2"><input id="menuVisibilityBanquet" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setMemberMenuVisibility('banquet', this.checked)"> Cỗ họ</label>
+                <label class="flex items-center gap-2"><input id="menuVisibilityAffairs" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setMemberMenuVisibility('affairs', this.checked)"> Việc họ</label>
+              </div>
+              <p class="text-[10px] text-[#806b58] mt-2">Đánh dấu menu muốn ẩn. Bỏ đánh dấu để hiện lại.</p>
+              <div class="border-t border-gold/40 mt-3 pt-3">
+                <label class="flex items-center gap-2 text-[12px] font-semibold text-[#4b3828]">
+                  <input id="contributionBoardVisibility" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" onchange="setContributionBoardVisibility(this.checked)">
+                  Ẩn Bảng vàng công tiến đối với thành viên
+                </label>
+                <p class="text-[10px] text-[#806b58] mt-1">Quản trị viên vẫn luôn nhìn thấy bảng vàng. Bỏ đánh dấu để hiện lại cho thành viên.</p>
+              </div>
+            </div>
             <div class="flex items-center justify-between bg-[#faf0dc] px-3.5 py-2 rounded-xl border border-gold/50">
               <span class="text-[12px] font-bold text-crimson">✅ Đã đăng nhập Quản trị</span>
               <button onclick="logoutAdmin()" class="text-[11.5px] font-bold text-[#5c4632] underline">Đăng xuất</button>
             </div>
-            <button onclick="openMemberMenuVisibilityModal()"
-              class="w-full py-3 px-4 bg-white border-2 border-cream-border rounded-2xl shadow-sm font-bold text-[14px] text-[#1c140e]">
-              Ẩn / hiện từng menu đối với thành viên
-            </button>
-            <button onclick="openAdminDeathNoticeBranchModal()"
-              class="w-full py-3 px-4 bg-white border-2 border-cream-border rounded-2xl shadow-sm font-bold text-[14px] text-[#1c140e]">
-              Chọn chi hiển thị thông báo giỗ thủ công
-            </button>
+
             <button onclick="openLeaderContactModal()"
               class="w-full py-3 px-4 bg-white border-2 border-cream-border rounded-2xl shadow-sm font-bold text-[14px] text-[#1c140e]">
               Chỉnh sửa liên hệ Trưởng họ
@@ -1241,9 +1252,6 @@
         state.notifyBranch = 'all';
         state.notifyLocked = false;
       }
-      if (!['all', 'branch1', 'branch2', 'branch3', 'auto'].includes(state.adminDeathNoticeBranch)) {
-        state.adminDeathNoticeBranch = 'auto';
-      }
       if (!Number(state.notifyPreferenceVersion || 0)) state.notifyPreferenceVersion = 3;
       return state;
     }
@@ -1401,8 +1409,7 @@
           localStorage.setItem('HO_LE_VINH_INSTALLER_PROFILE_V1', JSON.stringify({
             personId: matchedPerson.id,
             fullName: matchedPerson.name,
-            phone: phone,
-            branchKey: matchedBranchEntry && ['branch1', 'branch2', 'branch3'].includes(matchedBranchEntry[0]) ? matchedBranchEntry[0] : null
+            phone: phone
           }));
         } catch (e) {
           message.textContent = 'Không lưu được thông tin xác minh hoặc số điện thoại. Hãy bật lưu trữ trình duyệt rồi thử lại.';
@@ -2485,9 +2492,30 @@
       const fixedClose = modal && modal.querySelector('#modalActionSlot + button');
       if (fixedClose) fixedClose.style.display = '';
 
+      // Cửa sổ quản lý cây: cố định nút Thêm đinh & Nối vào cây ở chân modal;
+      // chỉ phần biểu mẫu cuộn, nút không di chuyển theo nội dung.
+      if (title === 'Quản lý Cây gia phả' && bodyEl && actionSlot) {
+        if (footer) {
+          footer.classList.remove('flex-col', 'gap-2');
+          footer.classList.add('flex-row', 'items-center', 'gap-2');
+        }
+        actionSlot.classList.remove('w-full');
+        actionSlot.classList.add('flex-1', 'min-w-0');
+        if (footerClose) {
+          footerClose.classList.remove('self-end', 'py-2', 'rounded-xl', 'text-[13px]');
+          footerClose.classList.add('shrink-0', 'py-2.5', 'rounded-lg', 'text-[13px]');
+        }
+        const addMemberButton = Array.from(bodyEl.querySelectorAll('button')).find(btn =>
+          (btn.getAttribute('onclick') || '').includes('addNewMember(')
+        );
+        if (addMemberButton) {
+          addMemberButton.classList.remove('w-full', 'gold-gradient', 'text-[#3b1e03]', 'font-bold', 'py-2.5', 'rounded-lg', 'shadow');
+          addMemberButton.classList.add('w-full', 'gold-gradient', 'text-[#3b1e03]', 'font-bold', 'py-2.5', 'rounded-lg', 'shadow');
+          actionSlot.appendChild(addMemberButton);
+        }
       // Riêng cửa sổ sửa thành viên: cố định hai nút Lưu và Đóng
       // trên cùng một hàng, cách nhau 5 mm; phần nội dung cuộn độc lập.
-      if (title === 'Sửa thông tin thành viên' && bodyEl && actionSlot) {
+      } else if (title === 'Sửa thông tin thành viên' && bodyEl && actionSlot) {
         if (footer) {
           footer.classList.remove('flex-col', 'gap-2');
           footer.classList.add('flex-row', 'items-center', 'gap-[5mm]');
@@ -2522,6 +2550,25 @@
         }
       }
       if (modal) modal.classList.remove('hidden');
+
+      // Mỗi lần mở bảng chỉnh sửa, luôn bắt đầu từ đầu biểu mẫu;
+      // không khôi phục vị trí cuộn cũ của lần chỉnh sửa trước.
+      const resetModalScroll = () => {
+        if (bodyEl) bodyEl.scrollTop = 0;
+        const modalPanel = modal && modal.firstElementChild;
+        if (modalPanel) modalPanel.scrollTop = 0;
+        if (title === 'Sửa thông tin thành viên' && bodyEl) {
+          bodyEl.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        }
+      };
+      resetModalScroll();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          resetModalScroll();
+          requestAnimationFrame(resetModalScroll);
+        });
+      }
+      window.setTimeout(resetModalScroll, 50);
     }
 
     function closeModal() {
@@ -3040,45 +3087,6 @@
       saveAppState();
     }
 
-    function openMemberMenuVisibilityModal() {
-      if (!isAdminLoggedIn) return;
-      ensureMemberMenuVisibility();
-      const visibility = appState.memberMenuVisibility || {};
-      const checkbox = (key, label) => `<label class="flex items-center gap-2"><input id="menuVisibility${key.charAt(0).toUpperCase() + key.slice(1)}" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" ${visibility[key] ? 'checked' : ''} onchange="setMemberMenuVisibility('${key}', this.checked)"> ${label}</label>`;
-      openModal('Ẩn / hiện từng menu đối với thành viên', `<div class="space-y-3 text-[12px] text-[#4b3828]">
-        <p class="text-[10.5px] text-[#806b58]">QTV luôn nhìn thấy đầy đủ các menu. Thiết lập này chỉ áp dụng cho thành viên và tự đồng bộ trên các thiết bị.</p>
-        <div class="grid grid-cols-2 gap-3 font-semibold">
-          ${checkbox('home', 'Trang chủ')}
-          ${checkbox('tree', 'Cây gia phả')}
-          ${checkbox('banquet', 'Cỗ họ')}
-          ${checkbox('affairs', 'Việc họ')}
-        </div>
-        <p class="text-[10px] text-[#806b58]">Đánh dấu menu muốn ẩn. Bỏ đánh dấu để hiện lại.</p>
-        <div class="border-t border-gold/40 pt-3">
-          <label class="flex items-center gap-2 font-semibold"><input id="contributionBoardVisibility" type="checkbox" class="w-4 h-4 accent-[#6b0b0e]" ${appState.hideContributionBoardForMembers ? 'checked' : ''} onchange="setContributionBoardVisibility(this.checked)"> Ẩn Bảng vàng công tiến đối với thành viên</label>
-          <p class="text-[10px] text-[#806b58] mt-1">Quản trị viên vẫn luôn nhìn thấy bảng vàng. Bỏ đánh dấu để hiện lại cho thành viên.</p>
-        </div>
-      </div>`);
-    }
-
-    function openAdminDeathNoticeBranchModal() {
-      if (!isAdminLoggedIn) return;
-      const mode = ['all', 'branch1', 'branch2', 'branch3', 'auto'].includes(appState.adminDeathNoticeBranch)
-        ? appState.adminDeathNoticeBranch : 'auto';
-      openModal('Chọn chi hiển thị thông báo giỗ thủ công', `<div class="space-y-3 text-[12px]">
-        <p class="text-[10.5px] text-[#806b58]">Chỉ áp dụng khi Quản trị viên đăng nhập. Thành viên thông thường luôn tự động xem theo chi đã xác minh.</p>
-        <select id="adminDeathNoticeBranch" onchange="setAdminDeathNoticeBranch(this.value)" class="w-full p-2.5 rounded-lg border border-gold/70 bg-white text-[12px] font-semibold text-[#4b3828]">
-          <option value="all" ${mode === 'all' ? 'selected' : ''}>Tất cả các chi</option>
-          <option value="branch1" ${mode === 'branch1' ? 'selected' : ''}>Chỉ Chi I</option>
-          <option value="branch2" ${mode === 'branch2' ? 'selected' : ''}>Chỉ Chi II</option>
-          <option value="branch3" ${mode === 'branch3' ? 'selected' : ''}>Chỉ Chi III</option>
-          <option value="auto" ${mode === 'auto' ? 'selected' : ''}>Tự động theo chi đã xác minh</option>
-        </select>
-        <p id="adminDeathNoticeBranchStatus" class="text-[10px] text-[#806b58]"></p>
-      </div>`);
-      renderAdminDeathNoticeBranchSetting();
-    }
-
     function setMemberMenuVisibility(key, hidden) {
       if (!isAdminLoggedIn || !MEMBER_MENU_KEYS.includes(key)) {
         applyMemberMenuVisibility();
@@ -3100,8 +3108,6 @@
       renderFamilyContactSettings();
       syncContributionAdminControls();
       syncAdminTreeBars();
-      renderAdminDeathNoticeBranchSetting();
-      renderAnnouncements();
       updateStats();
     }
 
@@ -3173,29 +3179,6 @@
     });
     updateAdminLoginLockUI();
 
-    function setAdminDeathNoticeBranch(branchKey) {
-      if (!isAdminLoggedIn) return;
-      const valid = ['all', 'branch1', 'branch2', 'branch3', 'auto'];
-      appState.adminDeathNoticeBranch = valid.includes(branchKey) ? branchKey : 'auto';
-      saveAppState();
-      renderAnnouncements();
-      renderAdminDeathNoticeBranchSetting();
-    }
-
-    function renderAdminDeathNoticeBranchSetting() {
-      const select = document.getElementById('adminDeathNoticeBranch');
-      const status = document.getElementById('adminDeathNoticeBranchStatus');
-      if (!select) return;
-      const mode = ['all', 'branch1', 'branch2', 'branch3', 'auto'].includes(appState.adminDeathNoticeBranch)
-        ? appState.adminDeathNoticeBranch : 'auto';
-      select.value = mode;
-      const labels = { all: 'Tất cả các chi', branch1: 'Chỉ Chi I', branch2: 'Chỉ Chi II', branch3: 'Chỉ Chi III', auto: 'Tự động theo chi đã xác minh' };
-      const verified = getVerifiedMemberBranchKey();
-      const effective = mode === 'auto' ? (verified || 'all') : mode;
-      const effectiveLabel = { all: 'Tất cả các chi', branch1: 'Chi I', branch2: 'Chi II', branch3: 'Chi III' }[effective];
-      if (status) status.textContent = `Đang chọn: ${labels[mode]}. Hiện lọc: ${effectiveLabel}.`;
-    }
-
     function setNotificationBranch(branchKey) {
       if (appState.notifyLocked && !isAdminLoggedIn) {
         const labels = {
@@ -3224,11 +3207,7 @@
     let announcementTickerIndex = 0;
 
     function renderAnnouncements() {
-      const verifiedBranchKey = getVerifiedMemberBranchKey();
-      const sub = isAdminLoggedIn
-        ? (appState.adminDeathNoticeBranch === 'auto' || !appState.adminDeathNoticeBranch
-            ? (verifiedBranchKey || 'all') : appState.adminDeathNoticeBranch)
-        : (verifiedBranchKey || 'all');
+      const sub = appState.notifyBranch || 'all';
       const isLocked = Boolean(appState.notifyLocked);
       const canChange = !isLocked || isAdminLoggedIn;
       const labels = {
@@ -3308,29 +3287,8 @@
       return null;
     }
 
-    // Xác định chi theo hồ sơ thành viên đã xác minh trên thiết bị này.
-    // Không dùng notifyBranch làm căn cứ chính vì đây là thiết lập chung có thể
-    // được đồng bộ từ thiết bị/quản trị viên khác.
-    function getVerifiedMemberBranchKey() {
-      let profile = null;
-      try {
-        profile = JSON.parse(localStorage.getItem('HO_LE_VINH_INSTALLER_PROFILE_V1') || 'null');
-      } catch (e) {}
-      if (!profile || !profile.personId) return null;
-      const entry = Object.entries(appState.branches || {}).find(([key, branch]) =>
-        ['branch1', 'branch2', 'branch3'].includes(key) && branch &&
-        ((branch.root && String(branch.root.id) === String(profile.personId)) ||
-          (Array.isArray(branch.nodes) && branch.nodes.some(node => String(node.id) === String(profile.personId))))
-      );
-      return entry ? entry[0] : null;
-    }
-
     function getFilteredAnnouncements() {
-      const verifiedBranchKey = getVerifiedMemberBranchKey();
-      const sub = isAdminLoggedIn
-        ? (appState.adminDeathNoticeBranch === 'auto' || !appState.adminDeathNoticeBranch
-            ? (verifiedBranchKey || 'all') : appState.adminDeathNoticeBranch)
-        : (verifiedBranchKey || 'all');
+      const sub = appState.notifyBranch || 'all';
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       // Thông báo theo chi được liên kết bằng branchKey, không dò tên trong tiêu đề cũ.
@@ -3361,10 +3319,6 @@
           }
           return true;
         }
-
-        // Lọc thông báo giỗ theo lựa chọn riêng của QTV hoặc chi đã xác minh của thành viên.
-        const noticeBranch = item.branch || 'all';
-        if (noticeBranch !== 'all' && sub !== 'all' && noticeBranch !== sub) return false;
 
         // Trên ứng dụng luôn liệt kê các ngày giỗ sắp tới trong tương lai,
         // không giới hạn ở hôm nay/ngày mai. Ngày mai chỉ dùng cho nhắc điện thoại.
