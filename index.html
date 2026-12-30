@@ -2150,6 +2150,27 @@
         </div>`
       );
       renderSpouseRows('addTreeSpouses', [{type:'Vợ',name:'',birthYear:'',address:''}]);
+
+      // Mỗi lần vào mục Thêm đinh / Quản lý cây, luôn đưa biểu mẫu về đầu,
+      // không giữ vị trí cuộn ở cuối từ lần mở trước (kể cả trên WebView điện thoại).
+      const resetAddMemberScroll = () => {
+        const modal = document.getElementById('customModal');
+        const body = document.getElementById('modalBody');
+        if (body) body.scrollTop = 0;
+        if (modal) {
+          const panel = modal.firstElementChild;
+          if (panel) panel.scrollTop = 0;
+          modal.scrollTop = 0;
+        }
+      };
+      resetAddMemberScroll();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          resetAddMemberScroll();
+          requestAnimationFrame(resetAddMemberScroll);
+        });
+      }
+      window.setTimeout(resetAddMemberScroll, 80);
     }
 
     function recalculateGenerations(branch) {
@@ -2497,9 +2518,30 @@
       const fixedClose = modal && modal.querySelector('#modalActionSlot + button');
       if (fixedClose) fixedClose.style.display = '';
 
+      // Cửa sổ Quản lý Cây gia phả: ghim nút Thêm đinh & Nối vào cây
+      // ở thanh chân cửa sổ, nằm cố định ngay cạnh nút Đóng.
+      if (title === 'Quản lý Cây gia phả' && bodyEl && actionSlot) {
+        if (footer) {
+          footer.classList.remove('flex-col', 'gap-2');
+          footer.classList.add('flex-row', 'items-center', 'gap-2');
+        }
+        actionSlot.classList.remove('w-full');
+        actionSlot.classList.add('flex-1', 'min-w-0');
+        if (footerClose) {
+          footerClose.classList.remove('self-end', 'py-2', 'rounded-xl', 'text-[13px]');
+          footerClose.classList.add('shrink-0', 'py-2.5', 'rounded-lg', 'text-[12px]');
+        }
+        const addMemberButton = Array.from(bodyEl.querySelectorAll('button')).find(btn =>
+          (btn.getAttribute('onclick') || '').includes('addNewMember(')
+        );
+        if (addMemberButton) {
+          addMemberButton.classList.remove('w-full');
+          addMemberButton.classList.add('w-full', 'py-2.5', 'text-[12px]');
+          actionSlot.appendChild(addMemberButton);
+        }
       // Riêng cửa sổ sửa thành viên: cố định hai nút Lưu và Đóng
       // trên cùng một hàng, cách nhau 5 mm; phần nội dung cuộn độc lập.
-      if (title === 'Sửa thông tin thành viên' && bodyEl && actionSlot) {
+      } else if (title === 'Sửa thông tin thành viên' && bodyEl && actionSlot) {
         if (footer) {
           footer.classList.remove('flex-col', 'gap-2');
           footer.classList.add('flex-row', 'items-center', 'gap-[5mm]');
