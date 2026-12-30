@@ -2518,9 +2518,25 @@
       const fixedClose = modal && modal.querySelector('#modalActionSlot + button');
       if (fixedClose) fixedClose.style.display = '';
 
+      // Cửa sổ thông báo: cố định tùy chọn bỏ qua hôm nay cạnh nút Đóng.
+      if (title === 'Thông báo khi mở ứng dụng' && bodyEl && actionSlot) {
+        if (footer) {
+          footer.classList.remove('flex-col', 'gap-2');
+          footer.classList.add('flex-row', 'items-center', 'gap-2');
+        }
+        actionSlot.classList.remove('w-full');
+        actionSlot.classList.add('flex-1', 'min-w-0');
+        actionSlot.innerHTML = `<label class="flex items-center gap-2 text-[12px] leading-tight font-semibold text-[#5c4632]">
+          <input type="checkbox" onchange="setSkipAnnouncementsToday(this.checked)" class="w-4 h-4 shrink-0 accent-[#6b0b0e]" />
+          <span>Bỏ qua thông báo hôm nay</span>
+        </label>`;
+        if (footerClose) {
+          footerClose.classList.remove('self-end', 'py-2', 'rounded-xl', 'text-[13px]');
+          footerClose.classList.add('shrink-0', 'py-2.5', 'rounded-lg', 'text-[13px]');
+        }
       // Cửa sổ Quản lý Cây gia phả: ghim nút Thêm đinh & Nối vào cây
       // ở thanh chân cửa sổ, nằm cố định ngay cạnh nút Đóng.
-      if (title === 'Quản lý Cây gia phả' && bodyEl && actionSlot) {
+      } else if (title === 'Quản lý Cây gia phả' && bodyEl && actionSlot) {
         if (footer) {
           footer.classList.remove('flex-col', 'gap-2');
           footer.classList.add('flex-row', 'items-center', 'gap-2');
@@ -3433,12 +3449,7 @@
           <div class="font-bold text-[#74151c] text-[13px] px-1 mb-2">🕯️ Ngày giỗ sắp tới</div>
           <div style="max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">${deathHtml}</div>
         </div>`;
-      const skipTodayHtml = `
-        <label class="flex items-center gap-2 mt-3 pt-3 border-t border-cream-border text-[12px] font-semibold text-[#5c4632]">
-          <input type="checkbox" onchange="setSkipAnnouncementsToday(this.checked)" class="w-4 h-4 accent-[#6b0b0e]" />
-          Bỏ qua thông báo trong hôm nay
-        </label>`;
-      openModal('Thông báo khi mở ứng dụng', bodyHtml + skipTodayHtml);
+      openModal('Thông báo khi mở ứng dụng', bodyHtml);
     }
 
     // Chỉ bỏ qua cửa sổ thông báo tự bật trong ngày hiện tại; không xóa thông báo hay dữ liệu gia phả.
